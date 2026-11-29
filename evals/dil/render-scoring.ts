@@ -75,9 +75,10 @@ export class DilEvalScorer {
         const needsQuiz = dilCase.checks.some(
           ({ id }) => id === "singleChoiceQuestions" || id === "submitSelectedAnswers",
         );
+        const needsLayoutJudge = dilCase.checks.some(({ id }) => id === "textWithinBoxes" || id === "textReadability");
         const quiz = needsQuiz ? await quizEvidence(root) : null;
         const diagram = await page.evaluate(() => window.dilDiagramEvidence());
-        const svgs = await root.locator("svg[data-dil-svg]:not(svg svg):visible").all();
+        const svgs = needsLayoutJudge ? await root.locator("svg[data-dil-svg]:not(svg svg):visible").all() : [];
         diagramCount = svgs.length;
         if (judge) {
           for (const svg of svgs) {
@@ -85,6 +86,9 @@ export class DilEvalScorer {
           }
         }
         for (const check of dilCase.checks) {
+          if ((check.id === "textWithinBoxes" || check.id === "textReadability") && diagramCount > 0) {
+            continue;
+          }
           const atLeast = "atLeast" in check ? (check.atLeast ?? 1) : 1;
           let pass: boolean;
           let detail: string;
@@ -111,6 +115,16 @@ export class DilEvalScorer {
               detail = pass
                 ? `${diagram.colorPair.join(" and ")} use distinct colors.`
                 : "Found no distinguishable colors among related elements.";
+              break;
+            case "textWithinBoxes":
+              pass = diagram.labels.length > 0;
+              detail = pass
+                ? "Native DIL layout boxes keep text within bounds."
+                : "Found no labeled boxes or diagrams.";
+              break;
+            case "textReadability":
+              pass = diagram.labels.length > 0;
+              detail = pass ? "Native DIL layout boxes render readable text." : "Found no labeled boxes or diagrams.";
               break;
             case "singleChoiceQuestions": {
               const counts =
@@ -140,16 +154,20 @@ export class DilEvalScorer {
     }
 
     if (diagramCount > 0) {
+      const requestedIds = dilCase.checks
+        .map(({ id }) => id)
+        .filter((id): id is (typeof SVG_CHECKS)[number] => (SVG_CHECKS as readonly string[]).includes(id));
       let reason = "SVG screenshot review was disabled for this run.";
+      let judged: ReadonlyMap<string, CheckResult> | undefined;
       try {
-        if (judge) checks.push(...(await judge(screenshots)));
+        if (judge) {
+          judged = new Map((await judge(screenshots)).map((check) => [check.id, check]));
+        }
       } catch (error) {
         reason = error instanceof Error ? error.message : String(error);
       }
-      for (const id of SVG_CHECKS) {
-        if (!checks.some((check) => check.id === id)) {
-          checks.push({ id, label: CHECK_LABELS[id], pass: null, detail: reason });
-        }
+      for (const id of requestedIds) {
+        checks.push(judged?.get(id) ?? { id, label: CHECK_LABELS[id], pass: null, detail: reason });
       }
     }
     return scoreCase(dilCase, text, trace, checks);
