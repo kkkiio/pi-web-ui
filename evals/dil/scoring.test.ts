@@ -18,6 +18,8 @@ const example: DilCase = {
     { id: "visibleConnections" },
     { id: "flowDirection" },
     { id: "colorDistinction" },
+    { id: "textWithinBoxes" },
+    { id: "textReadability" },
   ],
 };
 
@@ -30,24 +32,24 @@ test("parser diagnostics fail on a malformed DIL answer", () => {
 test("SVG text bounds and readability can pass or fail independently", async () => {
   for (const verdict of [
     {
-      svgTextWithinBoxes: { pass: true, reason: "文字均在方框内。" },
-      svgTextReadability: { pass: false, reason: "Worker 框里的深色文字在黑底上难以辨认。" },
+      textWithinBoxes: { pass: true, reason: "文字均在方框内。" },
+      textReadability: { pass: false, reason: "Worker 框里的深色文字在黑底上难以辨认。" },
     },
     {
-      svgTextWithinBoxes: { pass: true, reason: "文字均在方框内。" },
-      svgTextReadability: { pass: false, reason: "框内各行间距不足，难以辨认。" },
+      textWithinBoxes: { pass: true, reason: "文字均在方框内。" },
+      textReadability: { pass: false, reason: "框内各行间距不足，难以辨认。" },
     },
     {
-      svgTextWithinBoxes: { pass: false, reason: "待处理标签有几个字伸出方框。" },
-      svgTextReadability: { pass: true, reason: "节点和各行文字间距清楚。" },
+      textWithinBoxes: { pass: false, reason: "待处理标签有几个字伸出方框。" },
+      textReadability: { pass: true, reason: "节点和各行文字间距清楚。" },
     },
   ]) {
     const checks = await assessSvgLayout(example.prompt, async () => JSON.stringify(verdict));
     assert.deepEqual(
       checks.map(({ id, pass }) => [id, pass]),
       [
-        ["svgTextWithinBoxes", verdict.svgTextWithinBoxes.pass],
-        ["svgTextReadability", verdict.svgTextReadability.pass],
+        ["textWithinBoxes", verdict.textWithinBoxes.pass],
+        ["textReadability", verdict.textReadability.pass],
       ],
     );
   }
@@ -86,6 +88,7 @@ test("a DIL layout and an SVG diagram satisfy the same flow and color checks", {
   </row>`;
   for (const source of [box, svg]) {
     const result = await scorer.score(example, source, undefined, null);
+    assert.equal(result.checks.length, 8);
     assert.deepEqual(
       result.checks.filter(({ pass }) => pass === false),
       [],
@@ -217,14 +220,14 @@ test("an optional SVG check can fail while the other passes", { skip }, async ()
   const result = await scorer.score(example, svg, undefined, (screenshots) => {
     assert.equal(screenshots.length, 1);
     return assessSvgLayout(example.prompt, async () => ({
-      svgTextWithinBoxes: { pass: true, reason: "文字均在方框内。" },
-      svgTextReadability: { pass: false, reason: "待处理标签紧贴左边框。" },
+      textWithinBoxes: { pass: true, reason: "文字均在方框内。" },
+      textReadability: { pass: false, reason: "待处理标签紧贴左边框。" },
     }));
   });
   assert.equal(result.unscored, 0);
   assert.deepEqual(
     result.checks.filter(({ pass }) => pass === false).map(({ id }) => id),
-    ["svgTextReadability"],
+    ["textReadability"],
   );
 });
 

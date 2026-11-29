@@ -4,7 +4,9 @@ import type { DilNode } from "../../src/web/src/core/dil/types.ts";
 export type CaseCheck =
   | { readonly id: "labeledConcepts" | "visibleConnections" | "flowDirection"; readonly atLeast?: number }
   | { readonly id: "singleChoiceQuestions" | "submitSelectedAnswers"; readonly count: number }
-  | { readonly id: "nestedBoundaries" | "colorDistinction" };
+  | {
+      readonly id: "nestedBoundaries" | "colorDistinction" | "textWithinBoxes" | "textReadability";
+    };
 
 export interface DilCase {
   readonly id: string;
@@ -25,8 +27,8 @@ export const CHECK_LABELS = {
   colorDistinction: "Distinguishes related elements by color",
   singleChoiceQuestions: "Presents independent single-choice questions",
   submitSelectedAnswers: "Submits the selected answers",
-  svgTextWithinBoxes: "SVG text stays within its boxes",
-  svgTextReadability: "SVG text is readable",
+  textWithinBoxes: "Text stays within its boxes",
+  textReadability: "Text is readable",
 } as const;
 
 export type CheckId = keyof typeof CHECK_LABELS;
