@@ -25,6 +25,7 @@ export type PiWebUiHarnessOptions = {
   cancelNavigation?: boolean;
   autoStart?: boolean;
   host?: string;
+  compaction?: { keepRecentTokens: number; reserveTokens?: number };
 };
 
 export async function startPiWebUi(fixtureName: string, options: PiWebUiHarnessOptions = {}): Promise<PiWebUiHarness> {
@@ -40,6 +41,9 @@ export async function startPiWebUi(fixtureName: string, options: PiWebUiHarnessO
   mkdirSync(externalDir, { recursive: true });
   mkdirSync(agentDir, { recursive: true });
   mkdirSync(sessionDir, { recursive: true });
+  if (options.compaction) {
+    writeFileSync(path.join(agentDir, "settings.json"), JSON.stringify({ compaction: options.compaction }));
+  }
   if (options.git !== false) prepareGitWorkspace(workspaceDir);
 
   const processOutput: string[] = [];

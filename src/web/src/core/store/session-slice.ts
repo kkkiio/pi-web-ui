@@ -42,6 +42,8 @@ export const createSessionSlice: StoreSlice<SessionSlice> = (set, get) => ({
   items: [],
   streamingMessage: null,
   chatStatus: "ready",
+  compaction: null,
+  setCompaction: (compaction) => set({ compaction }),
   tree: [],
   leafId: null,
   viewStateScope: undefined,
@@ -63,6 +65,7 @@ export const createSessionSlice: StoreSlice<SessionSlice> = (set, get) => ({
     const sameSession = sessionFile === sync.sessionFile;
     sessionFile = sync.sessionFile;
     const currentItems = sameSession ? get().items : [];
+    const compaction = sameSession ? get().compaction : null;
     const items = syncToItems(entries, nextId, currentItems);
     const openTools = new Set(currentItems.flatMap((item) => (item.kind === "tool" && item.open ? [item.id] : [])));
     const liveMessage = sameSession && sync.isStreaming ? get().streamingMessage : null;
@@ -95,6 +98,7 @@ export const createSessionSlice: StoreSlice<SessionSlice> = (set, get) => ({
         activeRightPanelTabId: get().rightPanelTabs.some((tab) => tab.kind === "git-diff") ? "git-diff" : null,
       }),
       chatStatus: sync.isStreaming ? "streaming" : "ready",
+      compaction: sync.compacting ? { status: "running" } : compaction?.status === "running" ? null : compaction,
       connection: "connected",
       contextWindowSize: sync.model?.contextWindow || get().contextWindowSize,
       currentModel: sync.model || null,

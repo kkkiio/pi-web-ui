@@ -107,7 +107,11 @@ export function ProcessGroup({
 
   const visibleTitle = active && displayed ? displayed : { title, preview };
   return (
-    <Collapsible open={open} onOpenChange={(open) => setSelection({ command: toolExpansion, open })}>
+    <Collapsible
+      data-process-group={open ? "open" : "closed"}
+      open={open}
+      onOpenChange={(open) => setSelection({ command: toolExpansion, open })}
+    >
       <CollapsibleTrigger className="group/process flex max-w-full min-w-0 items-center gap-2 rounded-md py-1 text-left text-muted-foreground text-sm hover:text-foreground">
         <ChevronRightIcon className="size-4 shrink-0 transition-transform group-data-[state=open]/process:rotate-90" />
         <span className="min-w-0 truncate">

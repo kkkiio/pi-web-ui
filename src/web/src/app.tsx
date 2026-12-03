@@ -1,11 +1,13 @@
-import { ArchiveIcon, BarChart3Icon, DownloadIcon, PanelLeftCloseIcon, PanelLeftOpenIcon } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  Conversation,
-  ConversationContent,
-  ConversationEmptyState,
-  ConversationScrollButton,
-} from "@/components/ai-elements/conversation";
+  ArchiveIcon,
+  BarChart3Icon,
+  DownloadIcon,
+  LoaderCircleIcon,
+  PanelLeftCloseIcon,
+  PanelLeftOpenIcon,
+} from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Conversation, ConversationContent, ConversationEmptyState } from "@/components/ai-elements/conversation";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import {
   AppHeader,
@@ -18,7 +20,7 @@ import {
   SettingsPanel,
   UserMessageView,
 } from "./components/pi-web-ui";
-import { ConversationOutline } from "./components/pi-web-ui/conversation-outline";
+import { ConversationNavigation } from "./components/pi-web-ui/conversation-navigation";
 import { groupTranscript, ProcessGroup } from "./components/pi-web-ui/process-group";
 import {
   formatQuotedPrompt,
@@ -36,6 +38,7 @@ export function App() {
   const items = usePiWebUiStore((state) => state.items);
   const connection = usePiWebUiStore((state) => state.connection);
   const chatStatus = usePiWebUiStore((state) => state.chatStatus);
+  const compaction = usePiWebUiStore((state) => state.compaction);
   const modelLabel = usePiWebUiStore((state) => state.modelLabel);
   const currentModel = usePiWebUiStore((state) => state.currentModel);
   const thinkingLevel = usePiWebUiStore((state) => state.thinkingLevel);
@@ -210,11 +213,10 @@ export function App() {
   const compactContext = useCallback(async () => {
     try {
       await compactSend("compact");
-      addSystemMessage("Compaction requested");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Compaction failed");
     }
-  }, [addSystemMessage, compactSend, setError]);
+  }, [compactSend, setError]);
 
   const exportHtml = useCallback(async () => {
     try {
@@ -436,8 +438,7 @@ export function App() {
                     })
                   )}
                 </ConversationContent>
-                <ConversationScrollButton />
-                <ConversationOutline items={items} />
+                <ConversationNavigation items={items} />
               </Conversation>
 
               <TranscriptQuoteAction
@@ -452,6 +453,21 @@ export function App() {
                 <div className="rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-destructive text-sm">
                   {error}
                 </div>
+              </div>
+            )}
+
+            {compaction?.status === "running" && (
+              <div
+                className="mx-auto flex w-full max-w-3xl items-center gap-2 px-4 py-2 text-muted-foreground text-sm"
+                role="status"
+              >
+                <LoaderCircleIcon aria-hidden="true" className="size-4 shrink-0 motion-safe:animate-spin" />
+                Compacting context…
+              </div>
+            )}
+            {compaction && compaction.status !== "running" && (
+              <div className="mx-auto w-full max-w-3xl px-4 py-2 text-destructive text-sm" role="alert">
+                {compaction.status === "cancelled" ? "Compaction cancelled" : compaction.message || "Compaction failed"}
               </div>
             )}
 
