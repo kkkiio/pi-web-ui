@@ -265,7 +265,7 @@ export type GitDiffResult = {
   omitted?: string;
 };
 
-export type RightPanelTab = {
+export type GitDiffPanelTab = {
   id: "git-diff";
   kind: "git-diff";
   title: string;
@@ -276,6 +276,8 @@ export type RightPanelTab = {
   error?: string;
   updatedAt: number;
 };
+
+export type RightPanelTab = GitDiffPanelTab | import("./lens-client").LensPanelTab;
 
 export type ExtensionDialog = {
   id: string;

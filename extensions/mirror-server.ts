@@ -22,6 +22,7 @@ import {
   type DilViewStateEntry,
   parseDilViewState,
 } from "./dil-view-state.ts";
+import { readFileLines } from "./file-lines";
 import { readGitChanges } from "./git-changes";
 import { createDilPrompt } from "./system-prompt";
 
@@ -585,7 +586,7 @@ export default function (pi: ExtensionAPI) {
   // ═══════════════════════════════════════
   // Handle commands from browser clients
   // ═══════════════════════════════════════
-  async function handleRequest(ws: WritableSocket, request: WsRequest) {
+  async function handleRequest(ws: WritableSocket, request: WsRequest, browserHost?: string) {
     const ctx = latestCtx;
     const params = request.params ?? {};
 
@@ -902,6 +903,17 @@ export default function (pi: ExtensionAPI) {
           break;
         }
 
+        case "get_file_lines": {
+          if (!browserHost || !ctx) {
+            sendTo(ws, error("File preview is unavailable"));
+            break;
+          }
+          const entries = ctx.sessionManager.getEntries() as SessionEntry[];
+          const cwd = entries.find((entry) => entry.type === "session")?.cwd || process.cwd();
+          sendTo(ws, success(await readFileLines(cwd, params)));
+          break;
+        }
+
         case "open_file": {
           const filePath = typeof params.filePath === "string" ? params.filePath : "";
           if (!filePath) {
@@ -1109,11 +1121,16 @@ export default function (pi: ExtensionAPI) {
       }
     });
 
-    wss.on("connection", (ws) => {
+    wss.on("connection", (ws, upgrade: http.IncomingMessage) => {
       clients.add(ws);
       updateMirrorStatus();
       const aliveWs = ws as AliveWebSocket;
       aliveWs.isAlive = true;
+      const origin = URL.parse(upgrade.headers.origin ?? "");
+      const browserHost =
+        origin && (origin.protocol === "http:" || origin.protocol === "https:") && origin.host === upgrade.headers.host
+          ? origin.host
+          : undefined;
 
       ws.on("pong", () => {
         aliveWs.isAlive = true;
@@ -1142,7 +1159,7 @@ export default function (pi: ExtensionAPI) {
             sendTo(ws, { type: "error", code: "bad_request", message: "Invalid client request" });
             return;
           }
-          handleRequest(ws, request as WsRequest);
+          void handleRequest(ws, request as WsRequest, browserHost);
         } catch (_e) {
           sendTo(ws, { type: "error", code: "invalid_json", message: "Invalid client message" });
         }

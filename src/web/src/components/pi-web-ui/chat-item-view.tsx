@@ -18,6 +18,7 @@ import { formatToolSummary, isToolExpandable } from "../../core/tool-summary";
 import type { ChatItem } from "../../core/types";
 import { type DilHost, DilHostContext, DilRenderer, type DilViewState } from "../dil";
 
+import { LensInline } from "./lens-inline";
 import { ToolCallDetails } from "./tool-call-details";
 import type { TranscriptQuote } from "./transcript-quote";
 
@@ -67,6 +68,7 @@ export function ChatItemView({
     [sendPrompt, chatStatus, connection, loadingTreeEntryId],
   );
   const viewStateScope = usePiWebUiStore((state) => state.viewStateScope);
+  const lensEnabled = usePiWebUiStore((state) => state.gitStatus?.isRepo === true);
   const entryId = item.kind === "message" && item.role === "assistant" && !item.streaming ? item.entryId : undefined;
   const pendingViewState = useRef<{ scope: string; state: DilViewState } | null>(null);
   useEffect(() => {
@@ -180,6 +182,7 @@ export function ChatItemView({
         <div data-quote-source="Assistant">
           <DilHostContext.Provider value={dilHost}>
             <DilRenderer
+              inlineContent={lensEnabled && !item.streaming ? LensInline : undefined}
               isStreaming={Boolean(item.streaming)}
               key={viewStateScope}
               onViewStateChange={(viewState) => {
