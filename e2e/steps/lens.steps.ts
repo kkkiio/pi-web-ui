@@ -31,6 +31,15 @@ Given("a {word} Pi session with Lens references", async ({ page }, kind: string)
     path.join(cwd, "config.ts"),
     "export const configured = true;\n// Config defaults\n// Final config line\n",
   );
+  writeFileSync(
+    path.join(cwd, "src/schema.sql"),
+    Array.from({ length: 240 }, (_, index) => {
+      const line = index + 1;
+      if (line === 90) return "/* Start of a multiline comment";
+      if (line === 140) return "End of the multiline comment */";
+      return `SELECT ${line};`;
+    }).join("\n"),
+  );
   writeFileSync(path.join(cwd, "../external/lens-notes.txt"), "Heading\nDetails\nReference outside the repository\n");
   await page.goto(harness.pageUrl);
   await expect(page.getByText("connected", { exact: true })).toBeVisible();
@@ -65,13 +74,38 @@ When("I open the previewed file", async ({ page }) => {
   await preview(page).getByRole("button", { name: "Open file" }).click();
 });
 
-Then("the file view opens at line 42 and I can read past the first page", async ({ page }) => {
+Then("the file view opens at line 42 and I can scroll from the first line to the last", async ({ page }) => {
   const file = page.getByRole("region", { name: "src/parser.ts" });
   await expect(file.locator("[data-line='42'][data-highlighted]")).toHaveText("export const parseLine42 = 42;");
   await test.info().attach("Lens file view", { body: await page.screenshot(), contentType: "image/png" });
   await contents(page).hover();
-  await page.mouse.wheel(0, 3000);
-  await expect(file.locator("[data-line='180']")).toHaveText("export const parseLine180 = 180;");
+  await page.mouse.wheel(0, -1000);
+  await expect(file.locator("[data-line='1']")).toBeInViewport();
+  await page.mouse.wheel(0, 10_000);
+  await expect(file.locator("[data-line='180']")).toBeInViewport();
+});
+
+When("I open the SQL citation", async ({ page }) => {
+  await citation(page, "src/schema.sql:119").click();
+});
+
+Then("the full file retains syntax highlighting across the multiline comment", async ({ page }) => {
+  const file = page.getByRole("region", { name: "src/schema.sql" });
+  await expect(file.locator("[data-line='119'][data-highlighted]")).toBeInViewport();
+  await expect(file.locator("[data-line='1']")).toHaveText("SELECT 1;");
+  await expect(file.locator("[data-line='240']")).toHaveText("SELECT 240;");
+  await expect
+    .poll(async () => {
+      const colors = await file
+        .locator(
+          "[data-line='1'] > span:first-child, [data-line='90'] > span:first-child, [data-line='119'] > span:first-child, [data-line='141'] > span:first-child",
+        )
+        .evaluateAll((tokens) => tokens.map((token) => getComputedStyle(token).color));
+      const [keyword, comment, citation, followingKeyword] = colors;
+      return colors.length === 4 && keyword !== comment && comment === citation && followingKeyword === keyword;
+    })
+    .toBe(true);
+  await test.info().attach("Lens SQL highlighting", { body: await page.screenshot(), contentType: "image/png" });
 });
 
 When("I open the later citation for that file", async ({ page }) => {

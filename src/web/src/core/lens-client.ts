@@ -12,7 +12,9 @@ export type LensPanelTab = {
 };
 
 const CACHE_MS = 5_000;
-const requests = new Map<string, { filename: string; result: Promise<FileLinesResult>; expires: number }>();
+type CachedRequest = { filename: string; result: Promise<FileLinesResult>; expires: number };
+const previews = new Map<string, CachedRequest>();
+const files = new Map<string, CachedRequest>();
 const choices = new Map<string, string>();
 let revision = 0;
 
@@ -22,41 +24,42 @@ usePiWebUiStore.subscribe((next, previous) => {
     next.viewStateScope !== previous.viewStateScope ||
     next.connection !== previous.connection
   ) {
-    requests.clear();
+    previews.clear();
+    files.clear();
     choices.clear();
   }
 });
 
 /**
- * Load a Lens page through the live session, sharing identical in-flight and recent reads.
- * Refresh reloads the page from Pi. Unavailable files reject with a displayable message.
+ * Load a Lens preview range or whole file through the live session.
+ * Identical reads share in-flight and recent responses. Refresh reloads the file from Pi.
  */
 export function getFileLines(
   path: string,
-  start: number,
-  count: number,
-  options: { target?: number; refresh?: boolean } = {},
+  read: { start: number; count: number; target?: number } | { whole: true },
+  refresh = false,
 ): Promise<FileLinesResult> {
   const { connection, send } = usePiWebUiStore.getState();
   if (connection !== "connected") return Promise.reject(new Error("Not connected to Pi"));
   const filename = choices.get(path) ?? path;
-  if (options.refresh) {
-    for (const [oldKey, entry] of requests) {
-      if (entry.filename === filename) requests.delete(oldKey);
+  const requests = "whole" in read ? files : previews;
+  if (refresh) {
+    for (const cache of [previews, files]) {
+      for (const [oldKey, entry] of cache) {
+        if (entry.filename === filename) cache.delete(oldKey);
+      }
     }
   }
-  const key = JSON.stringify([filename, start, count, options.target]);
+  const key = "whole" in read ? filename : JSON.stringify([filename, read.start, read.count, read.target]);
   const cached = requests.get(key);
-  if (!options.refresh && cached && cached.expires > Date.now()) return cached.result;
-  if (requests.size >= 64) requests.delete(requests.keys().next().value ?? "");
+  if (cached && cached.expires > Date.now()) return cached.result;
+  if (requests.size >= (requests === files ? 4 : 64)) requests.delete(requests.keys().next().value ?? "");
   const entry = {
     filename,
     expires: Infinity,
     result: send("get_file_lines", {
       path: filename,
-      start,
-      count,
-      target: options.target,
+      ...read,
     }) as Promise<FileLinesResult>,
   };
   requests.set(key, entry);
@@ -91,15 +94,15 @@ export async function openLensFile(
   const store = usePiWebUiStore.getState();
   store.upsertRightPanelTab(tab, options.replace?.id);
 
-  const start = Math.max(1, reference.first - 3);
   try {
-    const result = await getFileLines(path, start, 100, { target: reference.first, refresh: options.refresh });
+    const result = await getFileLines(path, { whole: true }, options.refresh);
     const current = usePiWebUiStore.getState();
     if (!current.rightPanelTabs.includes(tab)) return;
     if (result.kind === "candidates") {
       current.upsertRightPanelTab({ ...tab, result }, id);
       return;
     }
+    if (reference.first > Math.max(1, result.lines.length)) throw new Error("Line number is outside the file");
     const canonicalId = `lens:file:${result.path}` as const;
     const existing = current.rightPanelTabs.find((candidate) => candidate.id === canonicalId);
     if (existing?.kind === "lens" && existing.revision > tab.revision) {

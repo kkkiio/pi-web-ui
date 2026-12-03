@@ -168,7 +168,7 @@ function LensPreview({ reference, onOpen }: { reference: LensReference; onOpen: 
     let live = true;
     const start = Math.max(1, first - 3);
     const count = Math.min(100, last - start + 4);
-    void getFileLines(path, start, count, { target: first }).then(
+    void getFileLines(path, { start, count, target: first }).then(
       (result) => {
         if (live) setState({ result });
       },

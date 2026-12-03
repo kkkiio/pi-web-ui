@@ -23,6 +23,8 @@ export default [
       `[Parser range](./src/parser.ts#L42-L48) and [notes](${pathToFileURL(external).href}#L3).`,
       "",
       "`src/missing.ts:1` and `src/parser.ts:9999`.",
+      "",
+      "Database schema: `src/schema.sql:119`.",
     ].join("\n"),
   ),
 ];
