@@ -1,11 +1,12 @@
-import { CopyIcon, EllipsisIcon, QuoteIcon } from "lucide-react";
+import { ChevronRightIcon, CopyIcon, EllipsisIcon, QuoteIcon } from "lucide-react";
 import { nanoid } from "nanoid";
 import { useEffect, useMemo, useRef } from "react";
 
-import { Message, MessageContent } from "@/components/ai-elements/message";
+import { Message, MessageContent, MessageResponse } from "@/components/ai-elements/message";
 import { Reasoning, ReasoningContent, ReasoningTrigger } from "@/components/ai-elements/reasoning";
 import { Tool, ToolContent, ToolHeader } from "@/components/ai-elements/tool";
 import { Button } from "@/components/ui/button";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -89,6 +90,32 @@ export function ChatItemView({
     }
   }, [connection, entryId, loadingTreeEntryId, viewStateScope]);
 
+  if (item.kind === "compaction") {
+    const { usage, tokensBefore } = item;
+    const billed = usage && (usage.input ?? 0) + (usage.output ?? 0) + (usage.cacheRead ?? 0) + (usage.cacheWrite ?? 0);
+    const cost = usage?.cost?.total ?? 0;
+    return (
+      <Collapsible className="rounded-md border bg-muted/30 text-sm">
+        <CollapsibleTrigger className="group flex w-full items-center justify-between gap-2 rounded-md px-3 py-2 text-left text-muted-foreground hover:text-foreground">
+          <span>
+            {typeof tokensBefore === "number"
+              ? `Compacted from ${tokensBefore.toLocaleString("en-US")} tokens`
+              : "Context compacted"}
+          </span>
+          <ChevronRightIcon className="size-4 shrink-0 transition-transform group-data-[state=open]:rotate-90" />
+        </CollapsibleTrigger>
+        <CollapsibleContent className="min-w-0 space-y-2 border-t px-3 py-2">
+          <MessageResponse mode="static">{item.summary}</MessageResponse>
+          {!!billed && (
+            <p className="text-muted-foreground text-xs">
+              {billed.toLocaleString("en-US")} tokens billed{cost >= 0.01 && ` (~$${cost.toFixed(2)})`}
+            </p>
+          )}
+        </CollapsibleContent>
+      </Collapsible>
+    );
+  }
+
   if (item.kind === "system") {
     return (
       <div
@@ -109,7 +136,7 @@ export function ChatItemView({
     const open = expandable ? (item.open ?? false) : false;
 
     return (
-      <div className="w-full max-w-[95%]">
+      <div className="w-full min-w-0">
         <Tool onOpenChange={(nextOpen) => expandable && onToggleTool(item.id, nextOpen)} open={open}>
           <ToolHeader
             collapsible={expandable}

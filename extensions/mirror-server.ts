@@ -205,6 +205,7 @@ export default function (pi: ExtensionAPI) {
   let viewStateTimer: NodeJS.Timeout | undefined;
   const pendingViewStates = new Map<string, { leafId: string; viewState: DilViewState }>();
   let navigatingTree = false;
+  let compacting = false;
   let latestExecuteCtx: ExtensionCommandContext | null = null;
   type LiveToolEvent = { type: "event"; event: string; payload: Record<string, unknown> };
   const liveToolEvents = new Map<string, { start: LiveToolEvent; update?: LiveToolEvent }>();
@@ -385,8 +386,9 @@ export default function (pi: ExtensionAPI) {
     "tool_execution_start",
     "tool_execution_update",
     "tool_execution_end",
-    "auto_compaction_start",
-    "auto_compaction_end",
+    "session_before_compact",
+    "session_compact",
+    "session_compact_failed",
     "auto_retry_start",
     "auto_retry_end",
     "model_select",
@@ -396,6 +398,8 @@ export default function (pi: ExtensionAPI) {
   for (const eventType of eventTypes) {
     pi.on(eventType as Parameters<ExtensionAPI["on"]>[0], async (event: unknown, ctx: ExtensionContext) => {
       latestCtx = ctx;
+      if (eventType === "session_before_compact") compacting = true;
+      if (eventType === "session_compact" || eventType === "session_compact_failed") compacting = false;
       const eventPayload = typeof event === "object" && event !== null ? (event as Record<string, unknown>) : {};
       if (server && typeof eventPayload.toolCallId === "string") {
         const liveEvent = { type: "event", event: eventType, payload: eventPayload } as const;
@@ -434,6 +438,7 @@ export default function (pi: ExtensionAPI) {
 
   pi.on("session_start", async (_event, ctx) => {
     latestCtx = ctx;
+    compacting = false;
     advancedFeaturesEnabled = false;
     latestExecuteCtx = null;
     stopServer();
@@ -575,6 +580,7 @@ export default function (pi: ExtensionAPI) {
         sessionFile,
         viewStateScope,
         isStreaming: !ctx.isIdle(),
+        compacting,
         contextUsage,
         liveEvents: Array.from(liveToolEvents.values()).flatMap(({ start, update }) =>
           update ? [start, update] : [start],
@@ -819,22 +825,14 @@ export default function (pi: ExtensionAPI) {
         }
 
         case "compact": {
-          if (ctx) {
-            broadcast({ type: "event", event: "auto_compaction_start", payload: {} });
-            ctx.compact({
-              customInstructions: typeof params.customInstructions === "string" ? params.customInstructions : undefined,
-              onComplete: (result: { summary?: unknown }) => {
-                broadcast({ type: "event", event: "auto_compaction_end", payload: { summary: result?.summary } });
-              },
-              onError: (err: Error) => {
-                broadcast({
-                  type: "event",
-                  event: "auto_compaction_end",
-                  payload: { summary: `Error: ${err.message}` },
-                });
-              },
-            });
+          if (!ctx || compacting) {
+            sendTo(ws, error(ctx ? "Compaction already in progress" : "No context available"));
+            break;
           }
+          compacting = true;
+          ctx.compact({
+            customInstructions: typeof params.customInstructions === "string" ? params.customInstructions : undefined,
+          });
           sendTo(ws, success());
           break;
         }

@@ -54,6 +54,42 @@ Then("the rows I opened are still open when the command finishes", async ({ page
   await expect(page.getByText("Process check passed", { exact: true })).toBeVisible();
 });
 
+Given("Pi is ready to stream a long thought on my phone", async ({ page }) => {
+  harness = await startPiWebUi("streaming-process-group");
+  await page.setViewportSize({ width: 390, height: 700 });
+  await page.goto(harness.pageUrl);
+  await expect(page.getByText("connected", { exact: true })).toBeVisible();
+});
+
+When("I open the thinking row and follow the streaming thought", async ({ page }) => {
+  await page.getByRole("textbox", { name: "Message Pi", exact: true }).fill("Review the results.");
+  await page.getByRole("button", { name: "Submit", exact: true }).click();
+  await page.getByRole("button", { name: /^Thinking…/ }).click();
+  await page.getByRole("button", { name: /^Thinking\.\.\./ }).click();
+  await expect(page.getByRole("button", { name: "Thinking…", exact: true })).not.toBeInViewport();
+  await expect(page.getByRole("button", { name: "Jump to group start" })).toBeInViewport();
+});
+
+When("I jump to the group start", async ({ page }) => {
+  await page.getByRole("button", { name: "Jump to group start" }).click();
+  const groupStart = page.getByRole("button", { name: "Thinking…", exact: true });
+  await expect(groupStart).toBeInViewport();
+  await expect(groupStart).toBeFocused();
+  await expect(page.getByRole("button", { name: "Jump to group start" })).toBeHidden();
+});
+
+Then("I can collapse the group while the thought continues", async ({ page }) => {
+  const thought = page.locator('[data-quote-source="Assistant reasoning"]');
+  const lengthAfterJump = (await thought.textContent())?.length ?? 0;
+  await expect.poll(async () => (await thought.textContent())?.length ?? 0).toBeGreaterThan(lengthAfterJump);
+
+  const groupStart = page.getByRole("button", { name: "Thinking…", exact: true });
+  await expect(groupStart).toBeInViewport();
+  await groupStart.click();
+  await expect(page.getByRole("button", { name: /^Thinking…/ })).toHaveAttribute("aria-expanded", "false");
+  await expect(page.getByText("The review is complete.", { exact: true })).toBeVisible();
+});
+
 After(async () => {
   await harness?.stop();
   harness = null;

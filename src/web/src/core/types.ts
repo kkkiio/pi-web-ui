@@ -54,6 +54,14 @@ export type ChatItem =
       relatedEntryIds?: string[];
     }
   | {
+      kind: "compaction";
+      id: string;
+      entryId?: string;
+      summary: string;
+      tokensBefore?: number;
+      usage?: Usage;
+    }
+  | {
       kind: "system";
       id: string;
       text: string;
@@ -78,7 +86,8 @@ export type RpcEvent = {
   durationMs?: number;
   isError?: boolean;
   name?: string;
-  summary?: string;
+  aborted?: boolean;
+  errorMessage?: string;
   error?: string;
   method?: ExtensionDialog["method"];
   id?: string;
@@ -185,6 +194,7 @@ export type StateSyncPayload = {
   sessionFile?: string;
   viewStateScope?: string;
   isStreaming?: boolean;
+  compacting?: boolean;
   contextUsage?: ContextUsage | null;
 };
 
@@ -200,6 +210,7 @@ export type SessionEntry = {
   value?: unknown;
   payload?: unknown;
   summary?: string;
+  tokensBefore?: number;
   label?: string;
   modelId?: string;
   provider?: string;

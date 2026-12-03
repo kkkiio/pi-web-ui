@@ -43,14 +43,16 @@ export function dispatchPiEvent(store: PiWebUiStore, data: WsEvent) {
     case "tool_execution_end":
       store.applyToolExecutionEnd(event);
       break;
-    case "auto_compaction_start":
-      store.addSystemMessage("Compacting context...");
+    case "session_before_compact":
+      store.setCompaction({ status: "running" });
       break;
-    case "auto_compaction_end":
-      store.addSystemMessage(`Context compacted${event.summary ? `: ${event.summary}` : ""}`, "success");
+    case "session_compact":
+      store.setCompaction(null);
       store.setLastUsage(null);
-      // Compaction rewrites the context window, so re-read the provider occupancy instead of
-      // keeping the pre-compaction figure.
+      void store.requestConversationSync({ debounce: true });
+      break;
+    case "session_compact_failed":
+      store.setCompaction({ status: event.aborted ? "cancelled" : "failed", message: event.errorMessage });
       void store.requestConversationSync({ debounce: true });
       break;
     case "extension_ui_request":

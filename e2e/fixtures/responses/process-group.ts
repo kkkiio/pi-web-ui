@@ -10,3 +10,16 @@ export default [
   ),
   fauxAssistantMessage("The process check passed."),
 ];
+
+export const streamingProcessGroupResponses = [
+  fauxAssistantMessage([
+    fauxThinking(
+      Array.from(
+        { length: 28 },
+        (_, index) =>
+          `**Review checkpoint ${index + 1}**\nCompare the current results with the earlier observations and record any remaining questions before moving to the next check.`,
+      ).join("\n\n"),
+    ),
+    { type: "text", text: "The review is complete." },
+  ]),
+];

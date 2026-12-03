@@ -37,6 +37,8 @@ export type SessionSlice = {
   items: ChatItem[];
   streamingMessage: Extract<ChatItem, { kind: "message" }> | null;
   chatStatus: ChatSubmitStatus;
+  compaction: { status: "running" | "failed" | "cancelled"; message?: string } | null;
+  setCompaction: (compaction: SessionSlice["compaction"]) => void;
   tree: SessionTreeNode[];
   leafId: string | null;
   viewStateScope: string | undefined;

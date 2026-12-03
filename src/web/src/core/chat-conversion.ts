@@ -35,6 +35,17 @@ export function syncToItems(
   }
 
   for (const entry of entries) {
+    if (entry.type === "compaction" && typeof entry.summary === "string") {
+      items.push({
+        kind: "compaction",
+        id: entry.id ?? nextId("compaction"),
+        entryId: entry.id,
+        summary: entry.summary,
+        tokensBefore: entry.tokensBefore,
+        usage: entry.usage,
+      });
+      continue;
+    }
     if (entry.type !== "message" || !entry.message) continue;
     const message = entry.message;
     const previous = liveMessages.get(`${message.role}:${message.timestamp}`);

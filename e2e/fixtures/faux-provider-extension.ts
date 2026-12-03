@@ -1,4 +1,4 @@
-import { fauxProvider } from "@earendil-works/pi-ai";
+import { fauxAssistantMessage, fauxProvider } from "@earendil-works/pi-ai";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import cacheStrategyResponses from "./responses/cache-strategy.ts";
 import chatLifecycleResponses from "./responses/chat-lifecycle.ts";
@@ -15,7 +15,7 @@ import exportClarifyResponses from "./responses/export-clarify.ts";
 import externalArtifactResponses from "./responses/external-artifact.ts";
 import imageResponses from "./responses/image-previews.ts";
 import lensResponses from "./responses/lens.ts";
-import processGroupResponses from "./responses/process-group.ts";
+import processGroupResponses, { streamingProcessGroupResponses } from "./responses/process-group.ts";
 import promptDraftResponses from "./responses/prompt-draft.ts";
 import reportExportResponses from "./responses/report-export.ts";
 import toolCallViewsResponses from "./responses/tool-call-views.ts";
@@ -28,6 +28,14 @@ const responsesByName = {
   lens: lensResponses,
   "prompt-draft": promptDraftResponses,
   "process-group": processGroupResponses,
+  compaction: [
+    fauxAssistantMessage("The first checkpoint is complete."),
+    fauxAssistantMessage("The second checkpoint is complete."),
+    fauxAssistantMessage(
+      "## Checkpoint summary\n\nThe first and second checkpoints are complete. Continue from the latest result and carry forward the decisions already recorded.",
+    ),
+  ],
+  "streaming-process-group": streamingProcessGroupResponses,
   "report-export": reportExportResponses,
   "cache-strategy": cacheStrategyResponses,
   "deploy-comparison": deployComparisonResponses,
@@ -108,6 +116,8 @@ export default function (pi: ExtensionAPI) {
     models: [{ id: "faux-1", name: "Faux E2E", reasoning: false }],
     tokenSize: fixtureName === "process-group" ? { min: 8, max: 8 } : { min: 64, max: 64 },
     ...(fixtureName === "process-group" && { tokensPerSecond: 6 }),
+    ...(fixtureName === "streaming-process-group" && { tokenSize: { min: 12, max: 12 }, tokensPerSecond: 75 }),
+    ...(fixtureName === "compaction" && { tokenSize: { min: 8, max: 8 }, tokensPerSecond: 14 }),
   });
   const fixture = responsesByName[fixtureName as keyof typeof responsesByName] || chatLifecycleResponses;
   const responses = typeof fixture === "function" ? fixture(pi) : fixture;
