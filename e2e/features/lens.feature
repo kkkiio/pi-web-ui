@@ -4,10 +4,15 @@ Feature: Lens file references
     When I hover the parser table reference
     Then the preview highlights line 42 and shows its neighbors
     When I open the previewed file
-    Then the file view opens at line 42 and I can read past the first page
+    Then the file view opens at line 42 and I can scroll from the first line to the last
     When I open the later citation for that file
     Then the same file view highlights the later citation
     Then the other local citation forms open their referenced positions
+
+  Scenario: Read a cited SQL file with continuous syntax highlighting
+    Given a Git Pi session with Lens references
+    When I open the SQL citation
+    Then the full file retains syntax highlighting across the multiline comment
 
   Scenario: Resolve a filename and access a file outside the project
     Given a Git Pi session with Lens references

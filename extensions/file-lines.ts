@@ -8,6 +8,8 @@ import type { FileLinesResult } from "../src/web/src/core/lens-reference.ts";
 const git = promisify(execFile);
 const INDEX_TTL = 5_000;
 const PAGE_BYTES = 128 * 1024;
+const FILE_BYTES = 2 * 1024 * 1024;
+const FILE_LINES = 20_000;
 const LINE_BYTES = 8 * 1024;
 const CHUNK_BYTES = 64 * 1024;
 const roots = new Map<string, { expires: number; result: Promise<string> }>();
@@ -15,12 +17,15 @@ const indexes = new Map<string, { expires: number; result: Promise<Map<string, s
 const checkpoints = new Map<string, { version: string; line: number; offset: number }[]>();
 
 /**
- * Read a bounded page of a regular text file from a Git session.
+ * Read a regular UTF-8 file from a Git session, either in full or as a line range.
  * Bare filenames resolve against tracked and unignored files and can return multiple matches.
- * Unavailable repositories, invalid ranges, and unreadable files surface as request errors.
+ * Unavailable repositories, invalid ranges, and unreadable or oversized files surface as request errors.
  */
 export async function readFileLines(cwd: string, params: Record<string, unknown>): Promise<FileLinesResult> {
-  const { path: requestedPath, start, count, target } = params;
+  const { path: requestedPath, target } = params;
+  const whole = params.whole === true;
+  const start = whole ? 1 : params.start;
+  const count = whole ? 1 : params.count;
   if (
     typeof requestedPath !== "string" ||
     !requestedPath ||
@@ -121,6 +126,34 @@ export async function readFileLines(cwd: string, params: Record<string, unknown>
     const info = await file.stat();
     if (!info.isFile()) throw new Error("File is not a regular text file");
     const version = [info.dev, info.ino, info.size, info.mtimeMs, info.ctimeMs].join(":");
+    const relative = path.relative(root, canonical);
+    const label = relative === ".." || relative.startsWith(`..${path.sep}`) ? canonical : relative;
+    const identity = { kind: "file" as const, path: canonical, label, start, version };
+    if (whole) {
+      if (info.size > FILE_BYTES) throw new Error("File is too large to open");
+      const buffer = Buffer.allocUnsafe(info.size);
+      let offset = 0;
+      while (offset < buffer.length) {
+        const { bytesRead } = await file.read(buffer, offset, buffer.length - offset, offset);
+        if (!bytesRead) throw new Error("File changed. Refresh to reload.");
+        offset += bytesRead;
+      }
+      const latest = await file.stat();
+      if (latest.size !== info.size || latest.mtimeMs !== info.mtimeMs || latest.ctimeMs !== info.ctimeMs) {
+        throw new Error("File changed. Refresh to reload.");
+      }
+      let source: string;
+      try {
+        if (buffer.includes(0)) throw new Error("Binary file");
+        source = new TextDecoder("utf-8", { fatal: true }).decode(buffer);
+      } catch {
+        throw new Error("File is not UTF-8 text");
+      }
+      const lines = source ? source.split(/\r?\n/, FILE_LINES + 2) : [];
+      if (lines.at(-1) === "") lines.pop();
+      if (lines.length > FILE_LINES) throw new Error("File is too large to open");
+      return { ...identity, lines, eof: true };
+    }
     let points = checkpoints.get(canonical);
     if (!points || points[0]?.version !== version) {
       if (checkpoints.size >= 64) checkpoints.delete(checkpoints.keys().next().value ?? "");
@@ -203,15 +236,9 @@ export async function readFileLines(cwd: string, params: Record<string, unknown>
     if ((!lines.length && start > 1) || (target !== undefined && target >= line && offset >= info.size && target > 1)) {
       throw new Error("Line number is outside the file");
     }
-    const relative = path.relative(root, canonical);
-    const label = relative === ".." || relative.startsWith(`..${path.sep}`) ? canonical : relative;
     return {
-      kind: "file",
-      path: canonical,
-      label,
-      start,
+      ...identity,
       lines,
-      version,
       eof: offset >= info.size && start + lines.length >= line,
     };
   } finally {

@@ -6,9 +6,9 @@ Lens 让用户在 Git 项目的 Pi 对话里核对助手引用的代码。悬停
 
 - `lens-reference` 识别助手正文和表格里的文件引用，保留引用文字和原有排版。
 - `lens-preview` 在引用旁展示带行号的代码，高亮目标位置，默认展示前后各三行。
-- `lens-open-file` 在右侧面板打开只读文件，定位到引用位置，并允许滚动阅读整份文件。
+- `lens-open-file` 在右侧面板打开带语法高亮的完整只读文件，定位到引用位置。
 - `lens-choose-file` 在同名文件有多个候选时展示路径，由用户选定。
-- `lens-unavailable` 在 Git 项目中说明文件找不到或行号越界。非 Git 会话中的文件引用按普通内容显示。
+- `lens-unavailable` 在 Git 项目中说明文件找不到、行号越界，或文件超过完整阅读的大小上限。非 Git 会话中的文件引用按普通内容显示。
 
 ## How to get to it (user POV)
 
@@ -32,10 +32,12 @@ Preconditions:
 
 - 通过现有 Pi Web UI E2E harness 启动独立会话，等待页面显示 `connected`。准备 Git 和非 Git 两种会话。
 - Git 会话的测试项目准备 `src/parser.ts` 和 `test/parser.ts`，文件内容可区分。`src/parser.ts` 准备 180 行，在第 12、42、48、80 和 180 行放置可辨认的文本。另准备唯一文件名 `config.ts`，以及临时项目目录外的 `lens-notes.txt`。
+- 准备 `src/schema.sql`，在第 90 至 140 行放入跨行块注释，注释前后各放一条 `SELECT` 语句。
 - 在两个会话中都从 `Message Pi` 发送 `Show the Lens references.`，等待固定的助手回复。回复包含上表的写法，以及缺失文件和越界行号。
 
 - **悬停预览。** 用 `page.getByRole("link", { name: "src/parser.ts:42", exact: true }).hover()` 触发预览。看到第 39 至 45 行，第 42 行高亮。将鼠标移入预览后内容仍可选中，移到两者之外时预览关闭。
-- **打开文件。** 点击 `Open file`，右侧面板显示 `src/parser.ts` 并定位第 42 行。滚动找到第 180 行。再点击同一文件的第 80 行引用，原标签定位到第 80 行，主对话保留阅读位置。
+- **打开文件。** 点击 `Open file`，右侧面板显示 `src/parser.ts` 并定位第 42 行。向上滚动至第 1 行，再向下滚动至第 180 行。点击同一文件的第 80 行引用，原标签定位到第 80 行，主对话保留阅读位置。
+- **核对语法高亮。** 打开 `src/schema.sql:119`。引用行处在第 90 至 140 行的多行注释内，应该与注释开头颜色一致。第 1 行及第 141 行的 `SELECT` 显示为 SQL 关键字。
 - **验证引用写法。** 逐个激活表中示例，核对预览路径与高亮行。用同一条离散引用分别打开第 12 行、第 42 至 48 行和第 80 行。点击项目外的 `notes` 链接时，文件面板显示 `lens-notes.txt` 的第 3 行。
 - **解析文件名。** 打开 `config.ts`，直接看到唯一匹配。打开 `parser.ts:42`，看到 `src/parser.ts` 和 `test/parser.ts`。分别从预览和文件面板选择候选，用路径与不同的代码内容确认打开了所选文件。
 - **键盘与触屏。** 用 `page.keyboard.press("Tab")` 移到引用，确认预览出现。按 Esc 关闭，再聚焦并按 Enter 打开文件。在启用触屏的 Playwright 上下文用 `locator.tap()` 点引用，确认可直接进入文件面板。
