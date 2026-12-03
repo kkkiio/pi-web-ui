@@ -43,7 +43,7 @@ export function dispatchPiEvent(store: PiWebUiStore, data: WsEvent) {
     case "tool_execution_end":
       store.applyToolExecutionEnd(event);
       break;
-    case "compaction_start":
+    case "session_before_compact":
       store.setCompaction({ status: "running" });
       break;
     case "session_compact":

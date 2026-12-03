@@ -386,6 +386,7 @@ export default function (pi: ExtensionAPI) {
     "tool_execution_start",
     "tool_execution_update",
     "tool_execution_end",
+    "session_before_compact",
     "session_compact",
     "session_compact_failed",
     "auto_retry_start",
@@ -397,6 +398,7 @@ export default function (pi: ExtensionAPI) {
   for (const eventType of eventTypes) {
     pi.on(eventType as Parameters<ExtensionAPI["on"]>[0], async (event: unknown, ctx: ExtensionContext) => {
       latestCtx = ctx;
+      if (eventType === "session_before_compact") compacting = true;
       if (eventType === "session_compact" || eventType === "session_compact_failed") compacting = false;
       const eventPayload = typeof event === "object" && event !== null ? (event as Record<string, unknown>) : {};
       if (server && typeof eventPayload.toolCallId === "string") {
@@ -419,14 +421,6 @@ export default function (pi: ExtensionAPI) {
       });
     });
   }
-
-  pi.on("session_before_compact", (_event, ctx) => {
-    latestCtx = ctx;
-    if (compacting) return;
-
-    compacting = true;
-    broadcast({ type: "event", event: "compaction_start", payload: {} });
-  });
 
   pi.on("session_tree", async (event: unknown, ctx: ExtensionContext) => {
     latestCtx = ctx;
@@ -836,7 +830,6 @@ export default function (pi: ExtensionAPI) {
             break;
           }
           compacting = true;
-          broadcast({ type: "event", event: "compaction_start", payload: {} });
           ctx.compact({
             customInstructions: typeof params.customInstructions === "string" ? params.customInstructions : undefined,
           });
