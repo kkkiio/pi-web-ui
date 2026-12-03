@@ -1,4 +1,4 @@
-import { GitCompareIcon, Loader2Icon, RotateCwIcon, XIcon } from "lucide-react";
+import { FileCodeIcon, GitCompareIcon, Loader2Icon, RotateCwIcon, XIcon } from "lucide-react";
 import {
   type CSSProperties,
   lazy,
@@ -11,11 +11,13 @@ import {
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { openLensFile } from "../../core/lens-client";
 
 import type { RightPanelTab } from "../../core/types";
 import type { TranscriptQuote } from "./transcript-quote";
 
 const GitDiffTab = lazy(() => import("./git-diff-tab"));
+const LensFileTab = lazy(() => import("./lens-file-tab"));
 
 const DEFAULT_WIDTH = 460;
 const MIN_WIDTH = 420;
@@ -133,7 +135,11 @@ export function RightPanel({
                   onClick={() => onSelectTab(tab.id)}
                   type="button"
                 >
-                  <GitCompareIcon className="size-3.5 shrink-0" />
+                  {tab.kind === "lens" ? (
+                    <FileCodeIcon className="size-3.5 shrink-0" />
+                  ) : (
+                    <GitCompareIcon className="size-3.5 shrink-0" />
+                  )}
                   <span className="truncate">{tab.title}</span>
                 </button>
                 <button
@@ -150,7 +156,11 @@ export function RightPanel({
         </div>
         {activeTab && (
           <Button
-            onClick={() => onRefreshTab(activeTab)}
+            onClick={() => {
+              if (activeTab.kind === "lens")
+                void openLensFile(activeTab.reference, { replace: activeTab, refresh: true });
+              else onRefreshTab(activeTab);
+            }}
             size="icon-sm"
             title="Refresh tab"
             type="button"
@@ -167,11 +177,15 @@ export function RightPanel({
             fallback={
               <div role="status" className="flex items-center gap-2 p-4 text-muted-foreground text-sm">
                 <Loader2Icon className="size-4 animate-spin" />
-                Loading changes
+                {activeTab.kind === "lens" ? "Loading file" : "Loading changes"}
               </div>
             }
           >
-            <GitDiffTab tab={activeTab} theme={theme} onQuote={onQuote} onRetry={() => onRefreshTab(activeTab)} />
+            {activeTab.kind === "lens" ? (
+              <LensFileTab key={activeTab.id} tab={activeTab} />
+            ) : (
+              <GitDiffTab tab={activeTab} theme={theme} onQuote={onQuote} onRetry={() => onRefreshTab(activeTab)} />
+            )}
           </Suspense>
         ) : null}
       </div>

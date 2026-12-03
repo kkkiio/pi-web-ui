@@ -1,4 +1,14 @@
-import { Fragment, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
+import {
+  type ComponentType,
+  Fragment,
+  type ReactNode,
+  useContext,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { MessageResponse } from "@/components/ai-elements/message";
 import { cn } from "@/lib/utils";
 import type { DilViewState } from "../../../../../extensions/dil-view-state.ts";
@@ -28,6 +38,11 @@ import { DilHostContext, DilRuntimeContext } from "./runtime-context";
 import { isSvgTag, svgIdPrefix } from "./svg-map";
 import { layoutSkin, textSkin } from "./tokens";
 
+/** An inline presentation override for visible text, code, and Markdown links. */
+export type DilInlineContent =
+  | { kind: "text" | "code"; value: string }
+  | { kind: "link"; value: string; children: ReactNode; fallback: ReactNode };
+
 export interface DilRendererProps {
   /** Raw DIL source, exactly as the model wrote it (Markdown + DIL mixed). */
   readonly source: string;
@@ -40,6 +55,8 @@ export interface DilRendererProps {
   readonly viewState?: DilViewState;
   /** Receive a snapshot when a user interaction changes the card's state. */
   readonly onViewStateChange?: (viewState: DilViewState) => void;
+  /** Customize transcript inline content without changing the document. */
+  readonly inlineContent?: ComponentType<DilInlineContent>;
 }
 
 const DEFAULT_THROTTLE_MS = 60;
@@ -51,6 +68,7 @@ export function DilRenderer({
   className,
   viewState,
   onViewStateChange,
+  inlineContent,
 }: DilRendererProps) {
   const instance = useId();
   const host = useContext(DilHostContext);
@@ -104,7 +122,7 @@ export function DilRenderer({
         {compiled.program && !snapshot ? (
           <MessageResponse>{compiled.fallback}</MessageResponse>
         ) : (
-          renderNodes(compiled.program && snapshot ? snapshot.tree : compiled.tree, instance, null)
+          renderNodes(compiled.program && snapshot ? snapshot.tree : compiled.tree, instance, null, inlineContent)
         )}
       </div>
     </DilRuntimeContext.Provider>
@@ -182,12 +200,17 @@ interface SvgContext {
   readonly idPrefix: string;
 }
 
-function renderNodes(nodes: readonly ResolvedNode[], prefix: string, svg: SvgContext | null) {
-  return nodes.map((node, index) => renderNode(node, `${prefix}.${index}`, svg));
+function renderNodes(
+  nodes: readonly ResolvedNode[],
+  prefix: string,
+  svg: SvgContext | null,
+  inlineContent?: ComponentType<DilInlineContent>,
+) {
+  return nodes.map((node, index) => renderNode(node, `${prefix}.${index}`, svg, inlineContent));
 }
 
-function renderNode(node: ResolvedNode, key: string, svg: SvgContext | null) {
-  if (node.kind === "text") return node.value;
+function renderNode(node: ResolvedNode, key: string, svg: SvgContext | null, Inline?: ComponentType<DilInlineContent>) {
+  if (node.kind === "text") return Inline ? <Inline key={key} kind="text" value={node.value} /> : node.value;
 
   const { name, props, children } = node;
 
@@ -212,7 +235,9 @@ function renderNode(node: ResolvedNode, key: string, svg: SvgContext | null) {
   }
 
   const skin = skinFor(name, props);
-  const rendered = renderNodes(children, key, null);
+  const plain =
+    name === "Link" || name === "code" || name === "markdown-literal" || name === "button" || name === "label";
+  const rendered = renderNodes(children, key, null, plain ? undefined : Inline);
 
   switch (name) {
     case "box":
@@ -307,7 +332,11 @@ function renderNode(node: ResolvedNode, key: string, svg: SvgContext | null) {
     case "code":
       return (
         <InlineCode key={key} {...skin}>
-          {rendered}
+          {Inline && children.length === 1 && children[0]?.kind === "text" ? (
+            <Inline kind="code" value={children[0].value} />
+          ) : (
+            rendered
+          )}
         </InlineCode>
       );
     case "icon":
@@ -337,12 +366,20 @@ function renderNode(node: ResolvedNode, key: string, svg: SvgContext | null) {
       );
     case "blockquote":
       return <FallbackBlockquote key={key}>{rendered}</FallbackBlockquote>;
-    case "Link":
-      return (
-        <FallbackLink key={key} props={props} markdown={node.synthetic}>
+    case "Link": {
+      const fallback = (
+        <FallbackLink props={props} markdown={node.synthetic}>
           {rendered}
         </FallbackLink>
       );
+      return Inline && node.synthetic && typeof props.url === "string" ? (
+        <Inline key={key} kind="link" value={props.url} fallback={fallback}>
+          {rendered}
+        </Inline>
+      ) : (
+        <Fragment key={key}>{fallback}</Fragment>
+      );
+    }
 
     // Interactive controls (`#48`). Their behaviour comes from the document runtime, so
     // the props they receive are exactly the resolved ones — no skin, no adaptation.

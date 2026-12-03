@@ -9,14 +9,19 @@ export const createRightPanelSlice: StoreSlice<RightPanelSlice> = (set, get) => 
   rightPanelVisible: false,
   rightPanelHasOpened: false,
 
-  upsertRightPanelTab: (tab) => {
+  upsertRightPanelTab: (tab, replaceId) => {
     set((state) => {
-      const index = state.rightPanelTabs.findIndex((candidate) => candidate.id === tab.id);
-      const rightPanelTabs =
-        index === -1
-          ? [...state.rightPanelTabs, tab]
-          : state.rightPanelTabs.map((candidate) => (candidate.id === tab.id ? { ...candidate, ...tab } : candidate));
-      return { activeRightPanelTabId: tab.id, rightPanelHasOpened: true, rightPanelTabs, rightPanelVisible: true };
+      const tabs = state.rightPanelTabs.filter((candidate) => candidate.id !== replaceId || candidate.id === tab.id);
+      const rightPanelTabs = tabs.some((candidate) => candidate.id === tab.id)
+        ? tabs.map((candidate) => (candidate.id === tab.id ? tab : candidate))
+        : [...tabs, tab];
+      const activate = !replaceId || state.activeRightPanelTabId === replaceId;
+      return {
+        activeRightPanelTabId: activate ? tab.id : state.activeRightPanelTabId,
+        rightPanelHasOpened: true,
+        rightPanelTabs,
+        rightPanelVisible: replaceId ? state.rightPanelVisible : true,
+      };
     });
   },
 
@@ -39,7 +44,7 @@ export const createRightPanelSlice: StoreSlice<RightPanelSlice> = (set, get) => 
       set((state) => ({
         gitStatus: result,
         rightPanelTabs: state.rightPanelTabs.map((tab) =>
-          tab.id === "git-diff"
+          tab.kind === "git-diff"
             ? {
                 ...tab,
                 branch: result.branch,
@@ -55,7 +60,7 @@ export const createRightPanelSlice: StoreSlice<RightPanelSlice> = (set, get) => 
       if (request !== gitDiffRequest || !get().rightPanelTabs.some(({ id }) => id === "git-diff")) return;
       set((state) => ({
         rightPanelTabs: state.rightPanelTabs.map((tab) =>
-          tab.id === "git-diff"
+          tab.kind === "git-diff"
             ? {
                 ...tab,
                 branch: status?.branch ?? null,
@@ -70,8 +75,8 @@ export const createRightPanelSlice: StoreSlice<RightPanelSlice> = (set, get) => 
     }
   },
 
-  refreshRightPanelTab: () => {
-    void get().openGitDiff();
+  refreshRightPanelTab: (tab) => {
+    if (tab.kind === "git-diff") void get().openGitDiff();
   },
 
   closeRightPanelTab: (id) => {

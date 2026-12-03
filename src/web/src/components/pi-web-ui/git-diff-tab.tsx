@@ -20,7 +20,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { copyText } from "../../core/format";
 import { usePiWebUiStore } from "../../core/store";
-import type { GitChangedFile, GitDiffResult, RightPanelTab } from "../../core/types";
+import type { GitChangedFile, GitDiffPanelTab, GitDiffResult } from "../../core/types";
 import type { TranscriptQuote } from "./transcript-quote";
 import "./git-diff-tab.css";
 
@@ -33,7 +33,7 @@ export default function GitDiffTab({
   onQuote,
   onRetry,
 }: {
-  tab: RightPanelTab;
+  tab: GitDiffPanelTab;
   theme: "light" | "dark";
   onQuote: (quote: TranscriptQuote) => void;
   onRetry: () => void;

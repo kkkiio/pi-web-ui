@@ -14,6 +14,7 @@ import editHistoryResponses from "./responses/edit-history.ts";
 import exportClarifyResponses from "./responses/export-clarify.ts";
 import externalArtifactResponses from "./responses/external-artifact.ts";
 import imageResponses from "./responses/image-previews.ts";
+import lensResponses from "./responses/lens.ts";
 import processGroupResponses from "./responses/process-group.ts";
 import promptDraftResponses from "./responses/prompt-draft.ts";
 import reportExportResponses from "./responses/report-export.ts";
@@ -24,6 +25,7 @@ import workspaceArtifactResponses from "./responses/workspace-artifact.ts";
 
 const responsesByName = {
   "image-previews": imageResponses,
+  lens: lensResponses,
   "prompt-draft": promptDraftResponses,
   "process-group": processGroupResponses,
   "report-export": reportExportResponses,

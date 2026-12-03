@@ -90,6 +90,10 @@ export const createSessionSlice: StoreSlice<SessionSlice> = (set, get) => ({
     }
 
     set({
+      ...(!sameSession && {
+        rightPanelTabs: get().rightPanelTabs.filter((tab) => tab.kind === "git-diff"),
+        activeRightPanelTabId: get().rightPanelTabs.some((tab) => tab.kind === "git-diff") ? "git-diff" : null,
+      }),
       chatStatus: sync.isStreaming ? "streaming" : "ready",
       connection: "connected",
       contextWindowSize: sync.model?.contextWindow || get().contextWindowSize,

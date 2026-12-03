@@ -115,7 +115,7 @@ export type RightPanelSlice = {
   activeRightPanelTabId: string | null;
   rightPanelVisible: boolean;
   rightPanelHasOpened: boolean;
-  upsertRightPanelTab: (tab: RightPanelTab) => void;
+  upsertRightPanelTab: (tab: RightPanelTab, replaceId?: string) => void;
   openGitDiff: () => Promise<void>;
   refreshRightPanelTab: (tab: RightPanelTab) => void;
   closeRightPanelTab: (id: string) => void;

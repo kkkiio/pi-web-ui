@@ -72,8 +72,22 @@ const LINE_NUMBER_CLASSES = cn(
 );
 
 // Line rendering component
-const LineSpan = ({ keyedLine, showLineNumbers }: { keyedLine: KeyedLine; showLineNumbers: boolean }) => (
-  <span className={showLineNumbers ? LINE_NUMBER_CLASSES : "block"}>
+const LineSpan = ({
+  keyedLine,
+  showLineNumbers,
+  line,
+  highlighted,
+}: {
+  keyedLine: KeyedLine;
+  showLineNumbers: boolean;
+  line: number;
+  highlighted: boolean;
+}) => (
+  <span
+    className={cn(showLineNumbers ? LINE_NUMBER_CLASSES : "block", highlighted && "bg-primary/15 dark:bg-primary/25")}
+    data-line={line}
+    data-highlighted={highlighted || undefined}
+  >
     {keyedLine.tokens.length === 0
       ? "\n"
       : keyedLine.tokens.map(({ token, key }) => <TokenSpan key={key} token={token} />)}
@@ -220,11 +234,15 @@ const CodeBlockBody = memo(
     tokenized,
     showLineNumbers,
     startLine,
+    highlightFirst,
+    highlightLast,
     className,
   }: {
     tokenized: TokenizedCode;
     showLineNumbers: boolean;
     startLine: number;
+    highlightFirst?: number;
+    highlightLast?: number;
     className?: string;
   }) => {
     const preStyle = useMemo(
@@ -246,8 +264,18 @@ const CodeBlockBody = memo(
           className={cn("font-mono text-sm", showLineNumbers && "[counter-increment:line_0]")}
           style={showLineNumbers ? { counterReset: `line ${startLine - 1}` } : undefined}
         >
-          {keyedLines.map((keyedLine) => (
-            <LineSpan key={keyedLine.key} keyedLine={keyedLine} showLineNumbers={showLineNumbers} />
+          {keyedLines.map((keyedLine, index) => (
+            <LineSpan
+              key={keyedLine.key}
+              keyedLine={keyedLine}
+              showLineNumbers={showLineNumbers}
+              line={startLine + index}
+              highlighted={
+                highlightFirst !== undefined &&
+                startLine + index >= highlightFirst &&
+                startLine + index <= (highlightLast ?? highlightFirst)
+              }
+            />
           ))}
         </code>
       </pre>
@@ -257,6 +285,8 @@ const CodeBlockBody = memo(
     prevProps.tokenized === nextProps.tokenized &&
     prevProps.showLineNumbers === nextProps.showLineNumbers &&
     prevProps.startLine === nextProps.startLine &&
+    prevProps.highlightFirst === nextProps.highlightFirst &&
+    prevProps.highlightLast === nextProps.highlightLast &&
     prevProps.className === nextProps.className,
 );
 
@@ -316,12 +346,18 @@ export const CodeBlockContent = ({
   showLineNumbers = false,
   startLine = 1,
   viewportClassName,
+  highlightFirst,
+  highlightLast,
+  compact = false,
 }: {
   code: string;
   language: CodeLanguage;
   showLineNumbers?: boolean;
   startLine?: number;
   viewportClassName?: string;
+  highlightFirst?: number;
+  highlightLast?: number;
+  compact?: boolean;
 }) => {
   // Memoized raw tokens for immediate display
   const rawTokens = useMemo(() => createRawTokens(code), [code]);
@@ -357,7 +393,14 @@ export const CodeBlockContent = ({
 
   return (
     <div className={cn("relative overflow-auto", viewportClassName)}>
-      <CodeBlockBody showLineNumbers={showLineNumbers} startLine={startLine} tokenized={tokenized} />
+      <CodeBlockBody
+        showLineNumbers={showLineNumbers}
+        startLine={startLine}
+        highlightFirst={highlightFirst}
+        highlightLast={highlightLast}
+        tokenized={tokenized}
+        className={compact ? "w-max min-w-full !bg-transparent px-2 py-0 leading-5" : undefined}
+      />
     </div>
   );
 };
