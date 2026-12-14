@@ -23,8 +23,11 @@ Lens 让用户在 Git 项目的 Pi 对话里核对助手引用的代码。悬停
 | 同文件多个位置 | `src/parser.ts:12, 42-48, 80` | 三个位置可以分别打开 |
 | 本地文件链接 | `[parser](./src/parser.ts#L42-L48)`、`[notes](file:///tmp/lens-notes.txt#L3)` | 按链接目标定位，保留链接文字 |
 | 无行号 | 行内代码中的 `parser.ts`，或 `[parser](./src/parser.ts)` | 从第 1 行开始 |
+| 无扩展名路径 | `src/parser:42`、`bin/helper` | 自动识别时保持普通文本 |
 
 带行号的引用可写在普通文本、粗体或行内代码中。行号从 1 开始，连续范围从小到大。无行号时，行内代码和本地文件链接可以打开文件。带空格的路径使用行内代码或本地文件链接。
+
+自动识别的路径必须以文件扩展名结尾，或者末尾路径段属于特殊文件名：`Dockerfile`、`Makefile`、`justfile`、`Justfile`、`Gemfile`、`Procfile`。只有目录形状但没有扩展名的路径（例如 `src/parser` 或 `bin/helper:8`）不会自动变成引用。
 
 ## Driving it with Pi Web UI E2E
 

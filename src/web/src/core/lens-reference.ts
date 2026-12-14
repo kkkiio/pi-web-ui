@@ -15,8 +15,7 @@ export type FileLinesResult =
   | FileLinesPage
   | Readonly<{ kind: "candidates"; candidates: { path: string; label: string }[] }>;
 
-const fileName = /(?:\.[\p{L}][\p{L}\d_+-]*|\b(?:Dockerfile|Makefile|Gemfile|Procfile))$/u;
-const pathShape = /^(?:\.{1,2}\/|\/|[^\s:]+\/)/;
+const fileName = /(?:\.[\p{L}][\p{L}\d_+-]*|(?:^|[\\/])(?:Dockerfile|Makefile|[jJ]ustfile|Gemfile|Procfile))$/u;
 const range = /^(\d+)(?:[-–](\d+))?$/;
 const locator = /:\d+(?:[-–]\d+)?(?:,\s*\d+(?:[-–]\d+)?)*/g;
 const pathEnd = /[\p{L}\p{N}._+@~/\\-]+$/u;
@@ -37,7 +36,7 @@ export function lensSpans(text: string, inlineCode = false): LensSpan[] {
     const boundary = before[from - 1];
     const next = text[at + match[0].length];
     if (
-      !(pathShape.test(path) || fileName.test(path)) ||
+      !fileName.test(path) ||
       path.startsWith("//") ||
       scheme.test(path) ||
       (!explicit && boundary && /[:/#?=&]/.test(boundary)) ||
@@ -63,7 +62,7 @@ export function lensSpans(text: string, inlineCode = false): LensSpan[] {
     !spans.length &&
     !/[:\n`<>]/.test(text) &&
     !text.trim().endsWith("/") &&
-    (pathShape.test(text.trim()) || fileName.test(text.trim())) &&
+    fileName.test(text.trim()) &&
     !text.trim().startsWith("//")
   ) {
     spans.push({ from: 0, to: text.length, reference: { path: text.trim(), first: 1, last: 1 } });
