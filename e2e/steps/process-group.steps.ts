@@ -1,4 +1,4 @@
-import { expect } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { createBdd } from "playwright-bdd";
 import { type PiWebUiHarness, startPiWebUi } from "../harness/pi-process";
 
@@ -66,27 +66,44 @@ When("I open the thinking row and follow the streaming thought", async ({ page }
   await page.getByRole("button", { name: "Submit", exact: true }).click();
   await page.getByRole("button", { name: /^Thinking…/ }).click();
   await page.getByRole("button", { name: /^Thinking\.\.\./ }).click();
-  await expect(page.getByRole("button", { name: "Thinking…", exact: true })).not.toBeInViewport();
-  await expect(page.getByRole("button", { name: "Jump to group start" })).toBeInViewport();
 });
 
-When("I jump to the group start", async ({ page }) => {
-  await page.getByRole("button", { name: "Jump to group start" }).click();
-  const groupStart = page.getByRole("button", { name: "Thinking…", exact: true });
-  await expect(groupStart).toBeInViewport();
-  await expect(groupStart).toBeFocused();
-  await expect(page.getByRole("button", { name: "Jump to group start" })).toBeHidden();
-});
-
-Then("I can collapse the group while the thought continues", async ({ page }) => {
+Then("the thinking row stays within the viewport with its own scrollbar", async ({ page }) => {
   const thought = page.locator('[data-quote-source="Assistant reasoning"]');
-  const lengthAfterJump = (await thought.textContent())?.length ?? 0;
-  await expect.poll(async () => (await thought.textContent())?.length ?? 0).toBeGreaterThan(lengthAfterJump);
+  await expect(thought).toBeVisible();
+  await expect.poll(async () => thought.evaluate((element) => element.scrollHeight)).toBeGreaterThan(1000);
+  await expect
+    .poll(async () => thought.evaluate((element) => element.scrollHeight - element.clientHeight - element.scrollTop))
+    .toBeLessThanOrEqual(8);
 
-  const groupStart = page.getByRole("button", { name: "Thinking…", exact: true });
-  await expect(groupStart).toBeInViewport();
-  await groupStart.click();
-  await expect(page.getByRole("button", { name: /^Thinking…/ })).toHaveAttribute("aria-expanded", "false");
+  const metrics = await thought.evaluate((element) => ({
+    clientHeight: element.clientHeight,
+    distanceFromBottom: element.scrollHeight - element.clientHeight - element.scrollTop,
+    height: element.getBoundingClientRect().height,
+    scrollHeight: element.scrollHeight,
+    scrollTop: element.scrollTop,
+  }));
+  expect(metrics.height).toBeLessThanOrEqual(385);
+  await expect(page.getByRole("button", { name: /^Thinking\.\.\./ })).toBeInViewport();
+  await expect(page.getByRole("button", { name: "Jump to group start" })).toHaveCount(0);
+  await test
+    .info()
+    .attach("Contained streaming reasoning row", { body: await page.screenshot(), contentType: "image/png" });
+  await test.info().attach("Reasoning row scroll metrics", {
+    body: JSON.stringify(metrics, null, 2),
+    contentType: "application/json",
+  });
+});
+
+Then("I can collapse the row while the thought continues", async ({ page }) => {
+  const thought = page.locator('[data-quote-source="Assistant reasoning"]');
+  const initialLength = (await thought.textContent())?.length ?? 0;
+  await expect.poll(async () => (await thought.textContent())?.length ?? 0).toBeGreaterThan(initialLength);
+
+  const row = page.getByRole("button", { name: /^Thinking\.\.\./ });
+  await expect(row).toBeInViewport();
+  await row.click();
+  await expect(page.getByRole("button", { name: /^Thinking\.\.\./ })).toHaveAttribute("aria-expanded", "false");
   await expect(page.getByText("The review is complete.", { exact: true })).toBeVisible();
 });
 

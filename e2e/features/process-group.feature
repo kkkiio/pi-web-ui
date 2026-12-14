@@ -10,8 +10,8 @@ Feature: Process group
     Then the rows I opened are still open when the command finishes
 
   @p0
-  Scenario: I can return to the group start during a long thought on my phone
+  Scenario: A long row stays contained during a long thought on my phone
     Given Pi is ready to stream a long thought on my phone
     When I open the thinking row and follow the streaming thought
-    And I jump to the group start
-    Then I can collapse the group while the thought continues
+    Then the thinking row stays within the viewport with its own scrollbar
+    And I can collapse the row while the thought continues
