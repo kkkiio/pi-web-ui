@@ -15,7 +15,10 @@ import exportClarifyResponses from "./responses/export-clarify.ts";
 import externalArtifactResponses from "./responses/external-artifact.ts";
 import imageResponses from "./responses/image-previews.ts";
 import lensResponses from "./responses/lens.ts";
-import processGroupResponses, { streamingProcessGroupResponses } from "./responses/process-group.ts";
+import processGroupResponses, {
+  realisticProcessGroupResponses,
+  streamingProcessGroupResponses,
+} from "./responses/process-group.ts";
 import promptDraftResponses from "./responses/prompt-draft.ts";
 import reportExportResponses from "./responses/report-export.ts";
 import toolCallViewsResponses from "./responses/tool-call-views.ts";
@@ -36,6 +39,7 @@ const responsesByName = {
     ),
   ],
   "streaming-process-group": streamingProcessGroupResponses,
+  "realistic-process-group": realisticProcessGroupResponses,
   "report-export": reportExportResponses,
   "cache-strategy": cacheStrategyResponses,
   "deploy-comparison": deployComparisonResponses,
@@ -117,6 +121,7 @@ export default function (pi: ExtensionAPI) {
     tokenSize: fixtureName === "process-group" ? { min: 8, max: 8 } : { min: 64, max: 64 },
     ...(fixtureName === "process-group" && { tokensPerSecond: 6 }),
     ...(fixtureName === "streaming-process-group" && { tokenSize: { min: 12, max: 12 }, tokensPerSecond: 75 }),
+    ...(fixtureName === "realistic-process-group" && { tokenSize: { min: 10, max: 10 }, tokensPerSecond: 25 }),
     ...(fixtureName === "compaction" && { tokenSize: { min: 8, max: 8 }, tokensPerSecond: 14 }),
   });
   const fixture = responsesByName[fixtureName as keyof typeof responsesByName] || chatLifecycleResponses;

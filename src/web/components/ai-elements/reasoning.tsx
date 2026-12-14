@@ -9,6 +9,7 @@ import { BrainIcon, ChevronRightIcon } from "lucide-react";
 import type { ComponentProps, ReactNode } from "react";
 import { createContext, memo, useContext, useEffect, useMemo, useRef } from "react";
 import { Streamdown } from "streamdown";
+import { useStickToBottom } from "use-stick-to-bottom";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { cn } from "@/lib/utils";
 
@@ -166,20 +167,32 @@ export type ReasoningContentProps = ComponentProps<typeof CollapsibleContent> & 
 
 const streamdownPlugins = { cjk, code, math: createMathPlugin({ singleDollarTextMath: true }), mermaid };
 
-export const ReasoningContent = memo(({ className, children, ...props }: ReasoningContentProps) => (
-  <CollapsibleContent
-    className={cn(
-      "mt-2 text-sm",
-      "data-[state=closed]:fade-out-0 data-[state=closed]:slide-out-to-top-2 data-[state=open]:slide-in-from-top-2 text-muted-foreground outline-none data-[state=closed]:animate-out data-[state=open]:animate-in",
-      className,
-    )}
-    {...props}
-  >
-    <Streamdown controls={false} plugins={streamdownPlugins}>
-      {children}
-    </Streamdown>
-  </CollapsibleContent>
-));
+export const ReasoningContent = memo(({ className, children, ...props }: ReasoningContentProps) => {
+  const { isStreaming } = useReasoning();
+  const { contentRef, scrollRef, scrollToBottom } = useStickToBottom({ initial: false, resize: "instant" });
+
+  useEffect(() => {
+    if (isStreaming) void scrollToBottom({ animation: "instant" });
+  }, [isStreaming, scrollToBottom]);
+
+  return (
+    <CollapsibleContent
+      className={cn(
+        "mt-2 max-h-[min(24rem,60vh)] overflow-x-hidden overflow-y-hidden overscroll-contain pr-2 text-sm data-[state=open]:overflow-y-auto",
+        "data-[state=closed]:fade-out-0 data-[state=closed]:slide-out-to-top-2 data-[state=open]:slide-in-from-top-2 text-muted-foreground outline-none data-[state=closed]:animate-out data-[state=open]:animate-in",
+        className,
+      )}
+      ref={scrollRef}
+      {...props}
+    >
+      <div ref={contentRef}>
+        <Streamdown controls={false} plugins={streamdownPlugins}>
+          {children}
+        </Streamdown>
+      </div>
+    </CollapsibleContent>
+  );
+});
 
 Reasoning.displayName = "Reasoning";
 ReasoningTrigger.displayName = "ReasoningTrigger";
