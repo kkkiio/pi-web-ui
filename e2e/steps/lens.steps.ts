@@ -40,6 +40,11 @@ Given("a {word} Pi session with Lens references", async ({ page }, kind: string)
       return `SELECT ${line};`;
     }).join("\n"),
   );
+  writeFileSync(path.join(cwd, "src/parser"), "extensionless parser helper\n");
+  writeFileSync(path.join(cwd, "Makefile"), "test:\n\tprintf special-make\n");
+  writeFileSync(path.join(cwd, "justfile"), "test:\n    printf special-just\n");
+  mkdirSync(path.join(cwd, "bin"), { recursive: true });
+  writeFileSync(path.join(cwd, "bin/helper"), "extensionless helper\n");
   writeFileSync(path.join(cwd, "../external/lens-notes.txt"), "Heading\nDetails\nReference outside the repository\n");
   await page.goto(harness.pageUrl);
   await expect(page.getByText("connected", { exact: true })).toBeVisible();
@@ -160,6 +165,18 @@ Then("the external file link opens at its cited line", async ({ page }) => {
   await expect(contents(page).locator("[data-line='3'][data-highlighted]")).toHaveText(
     "Reference outside the repository",
   );
+});
+
+Then("citations without file extensions remain ordinary text", async ({ page }) => {
+  for (const label of ["src/parser:42", "bin/helper:8", "src/parser"]) {
+    await expect(page.getByText(label, { exact: true })).toBeVisible();
+    await expect(citation(page, label)).toHaveCount(0);
+  }
+});
+
+Then("special filenames remain citations", async ({ page }) => {
+  await expect(citation(page, "Makefile:1")).toHaveCount(1);
+  await expect(citation(page, "justfile")).toHaveCount(1);
 });
 
 Then("missing files and stale line numbers have a status", async ({ page }) => {

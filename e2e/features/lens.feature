@@ -20,6 +20,8 @@ Feature: Lens file references
     And I can choose between files with the same name
     And the external file link opens at its cited line
     And missing files and stale line numbers have a status
+    And citations without file extensions remain ordinary text
+    And special filenames remain citations
 
   Scenario: Use Lens by keyboard and touch
     Given a Git Pi session with Lens references
