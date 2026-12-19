@@ -20,6 +20,7 @@ import { WebSocket, WebSocketServer } from "ws";
 import { collectDilViewStates, DIL_VIEW_STATE_ENTRY, type DilViewStateEntry } from "./dil-view-state.ts";
 import { readFileLines } from "./file-lines";
 import { readGitChanges } from "./git-changes";
+import { createQuestions } from "./questions.ts";
 import { createDilPrompt } from "./system-prompt";
 
 type SettingsData = {
@@ -205,6 +206,7 @@ export default function (pi: ExtensionAPI) {
   let latestExecuteCtx: ExtensionCommandContext | null = null;
   type LiveToolEvent = { type: "event"; event: string; payload: Record<string, unknown> };
   const liveToolEvents = new Map<string, { start: LiveToolEvent; update?: LiveToolEvent }>();
+  const questions = createQuestions(pi);
   const dilPrompt = createDilPrompt(pi);
   let serverStarting: Promise<void> | null = null;
   let cancelServerStart: ((error?: Error) => void) | null = null;
@@ -273,6 +275,7 @@ export default function (pi: ExtensionAPI) {
     clearTimeout(viewStateTimer);
     viewStateTimer = undefined;
     pendingViewStates.clear();
+    questions.deactivate();
     dilPrompt.deactivate();
     cancelServerStart?.();
     advancedFeaturesEnabled = false;
@@ -340,6 +343,7 @@ export default function (pi: ExtensionAPI) {
       try {
         await startServer();
         if (latestCtx !== ctx) return;
+        questions.activate();
         dilPrompt.activate();
       } catch (error) {
         stopServer();
@@ -388,6 +392,7 @@ export default function (pi: ExtensionAPI) {
   for (const eventType of eventTypes) {
     pi.on(eventType as Parameters<ExtensionAPI["on"]>[0], async (event: unknown, ctx: ExtensionContext) => {
       latestCtx = ctx;
+      if (eventType === "agent_end" && !ctx.hasPendingMessages()) questions.pending.clear();
       if (eventType === "session_before_compact") compacting = true;
       if (eventType === "session_compact" || eventType === "session_compact_failed") compacting = false;
       const eventPayload = typeof event === "object" && event !== null ? (event as Record<string, unknown>) : {};
@@ -414,6 +419,7 @@ export default function (pi: ExtensionAPI) {
 
   pi.on("session_tree", async (event: unknown, ctx: ExtensionContext) => {
     latestCtx = ctx;
+    questions.resetBranch(ctx);
     viewStateScope = randomUUID();
     clearTimeout(viewStateTimer);
     viewStateTimer = undefined;
@@ -428,6 +434,7 @@ export default function (pi: ExtensionAPI) {
 
   pi.on("session_start", async (_event, ctx) => {
     latestCtx = ctx;
+    questions.pending.clear();
     compacting = false;
     advancedFeaturesEnabled = false;
     latestExecuteCtx = null;
@@ -569,6 +576,8 @@ export default function (pi: ExtensionAPI) {
         sessionName,
         sessionFile,
         viewStateScope,
+        sessionId: ctx.sessionManager.getSessionId(),
+        pendingAnswers: [...questions.pending],
         isStreaming: !ctx.isIdle(),
         compacting,
         contextUsage,
@@ -626,6 +635,13 @@ export default function (pi: ExtensionAPI) {
           break;
         }
 
+        case "answer_question": {
+          if (!ctx || !advancedFeaturesEnabled || navigatingTree || compacting || params.scope !== viewStateScope)
+            throw new Error("Question unavailable. Refresh the conversation.");
+          questions.submit(ctx, params);
+          sendTo(ws, success());
+          break;
+        }
         case "prompt": {
           if (!ctx) {
             sendTo(ws, error("No context available"));

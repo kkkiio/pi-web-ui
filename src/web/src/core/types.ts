@@ -44,6 +44,7 @@ export type ChatItem =
       input: unknown;
       output?: unknown;
       outputDetails?: unknown;
+      expired?: boolean;
       exitCode?: number;
       durationMs?: number;
       outputImages?: PromptImage[];
@@ -66,6 +67,7 @@ export type ChatItem =
       id: string;
       text: string;
       tone?: SystemTone;
+      answerSummary?: boolean;
       entryId?: string;
       relatedEntryIds?: string[];
     };
@@ -184,6 +186,8 @@ export type WsError = {
 };
 
 export type StateSyncPayload = {
+  sessionId?: string;
+  pendingAnswers?: string[];
   liveEvents?: WsEvent[];
   entries?: SessionEntry[];
   tree?: SessionTreeNode[];

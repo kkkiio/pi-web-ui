@@ -2,6 +2,7 @@ import { ChevronRightIcon } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { reasoningPreview } from "@/components/ai-elements/reasoning";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { QUESTION_TOOL } from "../../../../../extensions/question-protocol.ts";
 import { usePiWebUiStore } from "../../core/store";
 import { formatToolInvocationTitle, formatToolSummary } from "../../core/tool-summary";
 import type { ChatItem } from "../../core/types";
@@ -26,7 +27,7 @@ export function groupTranscript(items: ChatItem[], showThinking: boolean): Trans
   for (const item of items) {
     const assistant = item.kind === "message" && item.role === "assistant";
     const reasoning = assistant && showThinking && (item.thinking || item.reasoning?.trim());
-    const tool = item.kind === "tool" && !/^sub[-_]?agents?$/i.test(item.name);
+    const tool = item.kind === "tool" && item.name !== QUESTION_TOOL && !/^sub[-_]?agents?$/i.test(item.name);
 
     if (reasoning || tool) {
       if (!process) {

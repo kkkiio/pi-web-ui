@@ -35,6 +35,8 @@ export type ConnectionSlice = {
 
 export type SessionSlice = {
   items: ChatItem[];
+  answers: Map<string, string>;
+  pendingAnswers: Set<string>;
   streamingMessage: Extract<ChatItem, { kind: "message" }> | null;
   chatStatus: ChatSubmitStatus;
   compaction: { status: "running" | "failed" | "cancelled"; message?: string } | null;

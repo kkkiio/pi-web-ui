@@ -16,11 +16,12 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
+import { QUESTION_TOOL, readQuestions } from "../../../../../extensions/question-protocol.ts";
 import { usePiWebUiStore } from "../../core/store";
 import { formatToolSummary, isToolExpandable } from "../../core/tool-summary";
 import type { ChatItem } from "../../core/types";
-
 import { lensComponents, piComponents } from "./dil-components";
+import { QuestionCards } from "./question-cards";
 import { ToolCallDetails } from "./tool-call-details";
 import type { TranscriptQuote } from "./transcript-quote";
 
@@ -118,6 +119,13 @@ export function ChatItemView({
   }
 
   if (item.kind === "system") {
+    if (item.answerSummary)
+      return (
+        <details className="ml-auto max-w-[85%] rounded-xl bg-muted px-3 py-2 text-sm">
+          <summary className="cursor-pointer text-muted-foreground">Answer sent</summary>
+          <p className="whitespace-pre-wrap break-words pt-1">{item.text}</p>
+        </details>
+      );
     return (
       <div
         className={cn(
@@ -133,6 +141,10 @@ export function ChatItemView({
   }
 
   if (item.kind === "tool") {
+    if (item.name === QUESTION_TOOL && item.state === "output-available") {
+      const set = readQuestions(item.outputDetails);
+      if (set) return <QuestionCards callId={item.id} questions={set.questions} expired={item.expired} />;
+    }
     const expandable = isToolExpandable(item);
     const open = expandable ? (item.open ?? false) : false;
 
