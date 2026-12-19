@@ -7,6 +7,7 @@ import {
   PanelLeftOpenIcon,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { StickToBottomContext } from "use-stick-to-bottom";
 import { Conversation, ConversationContent, ConversationEmptyState } from "@/components/ai-elements/conversation";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import {
@@ -175,6 +176,7 @@ export function App() {
     return () => document.removeEventListener("visibilitychange", onVisibility);
   }, []);
 
+  const conversation = useRef<StickToBottomContext>(null);
   const submitMessage = useCallback(
     async ({ text, files }: { text: string; files?: unknown[] }) => {
       const trimmed = formatQuotedPrompt(text, quotes);
@@ -182,6 +184,7 @@ export function App() {
       if (!trimmed && images.length === 0) return;
       if (usePiWebUiStore.getState().loadingTreeEntryId) throw new Error("Wait for the current operation to finish");
 
+      void conversation.current?.scrollToBottom();
       await sendPrompt({
         message: trimmed || "(see attached image)",
         images: images.length ? images : undefined,
@@ -379,7 +382,7 @@ export function App() {
         <div className="relative flex min-h-0 flex-1">
           <div className="flex min-w-0 flex-1 flex-col">
             <div ref={transcriptRef} className="relative min-h-0 flex-1">
-              <Conversation className="h-full">
+              <Conversation className="h-full" contextRef={conversation}>
                 <ConversationContent className="mx-auto w-full max-w-3xl gap-3 px-4 py-6">
                   {items.length === 0 ? (
                     <ConversationEmptyState

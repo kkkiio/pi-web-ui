@@ -14,11 +14,5 @@ pi-session-*.html
 AGENTS.local.md
 .scratch/
 
-# DIL eval artifacts (recordings are committed; reports are per-run)
-evals/dil/report.json
-.eval-preview-out/
-evals/dil/preview-out/
-evals/dil/reports/
-evals/dil/trajectories/
-evals/dil/.cache/
+evals/dil/
 coverage/

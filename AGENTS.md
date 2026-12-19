@@ -49,10 +49,10 @@
 │   │   │   ├── format.ts        # Display formatting utilities
 │   │   │   ├── tool-summary.ts
 │   │   │   ├── constants.ts
-│   │   │   ├── dil/             # Dynamic Interface Language
 │   │   │   └── store/           # Zustand slices + event dispatcher
 │   │   └── components/
 │   │       ├── pi-web-ui/       # Pi Web UI components
+│   │       │   ├── dil-components.tsx # OpenDIL host components and Lens integration
 │   │       │   ├── chat-item-view.tsx
 │   │       │   ├── model-picker.tsx
 │   │       │   ├── settings-panel.tsx

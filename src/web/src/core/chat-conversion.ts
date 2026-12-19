@@ -1,9 +1,4 @@
-import {
-  DIL_VIEW_STATE_ENTRY,
-  type DilViewState,
-  type DilViewStateEntry,
-  parseDilViewState,
-} from "../../../../extensions/dil-view-state.ts";
+import { collectDilViewStates } from "../../../../extensions/dil-view-state.ts";
 import { MAX_IMAGE_DIM, VALID_IMAGE_MIME_TYPES } from "./constants";
 import type { ChatItem, PiMessage, PromptImage, SessionEntry, SessionTreeNode, Usage, UsageTotals } from "./types";
 
@@ -25,14 +20,7 @@ export function syncToItems(
     }
   }
   const tools = new Map<string, ChatItem & { kind: "tool" }>();
-  const viewStates = new Map<string, DilViewState>();
-  for (const entry of entries) {
-    if (entry.type !== "custom" || entry.customType !== DIL_VIEW_STATE_ENTRY) continue;
-    const data = entry.data as Partial<DilViewStateEntry> | undefined;
-    if (typeof data?.messageEntryId !== "string") continue;
-    const state = parseDilViewState(data.viewState);
-    if (state) viewStates.set(data.messageEntryId, state);
-  }
+  const viewStates = collectDilViewStates(entries);
 
   for (const entry of entries) {
     if (entry.type === "compaction" && typeof entry.summary === "string") {
