@@ -1,7 +1,9 @@
+import type { DilViewState } from "@kkkiio/dil-core";
+import { DilHostContext, DilRenderer } from "@kkkiio/dil-react";
+import type { DilHost } from "@kkkiio/dil-runtime";
 import { ChevronRightIcon, CopyIcon, EllipsisIcon, QuoteIcon } from "lucide-react";
 import { nanoid } from "nanoid";
 import { useEffect, useMemo, useRef } from "react";
-
 import { Message, MessageContent, MessageResponse } from "@/components/ai-elements/message";
 import { Reasoning, ReasoningContent, ReasoningTrigger } from "@/components/ai-elements/reasoning";
 import { Tool, ToolContent, ToolHeader } from "@/components/ai-elements/tool";
@@ -17,9 +19,8 @@ import { cn } from "@/lib/utils";
 import { usePiWebUiStore } from "../../core/store";
 import { formatToolSummary, isToolExpandable } from "../../core/tool-summary";
 import type { ChatItem } from "../../core/types";
-import { type DilHost, DilHostContext, DilRenderer, type DilViewState } from "../dil";
 
-import { LensInline } from "./lens-inline";
+import { lensComponents, piComponents } from "./dil-components";
 import { ToolCallDetails } from "./tool-call-details";
 import type { TranscriptQuote } from "./transcript-quote";
 
@@ -209,7 +210,7 @@ export function ChatItemView({
         <div data-quote-source="Assistant">
           <DilHostContext.Provider value={dilHost}>
             <DilRenderer
-              inlineContent={lensEnabled && !item.streaming ? LensInline : undefined}
+              components={lensEnabled && !item.streaming ? lensComponents : piComponents}
               isStreaming={Boolean(item.streaming)}
               key={viewStateScope}
               onViewStateChange={(viewState) => {

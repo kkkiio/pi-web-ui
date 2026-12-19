@@ -10,12 +10,8 @@
     "ignoreUnknown": true,
     "includes": [
       "components.json",
-      "conformance/**/*.ts",
       "e2e/**/*.ts",
-      "evals/**/*.ts",
-      "evals/**/*.tsx",
       "extensions/**/*.ts",
-      "!extensions/*.gen.ts",
       "package.json",
       "public/**/*.js",
       "public/**/*.json",
@@ -23,8 +19,7 @@
       "src/**/*.ts",
       "src/**/*.tsx",
       "tsconfig.json",
-      "vite.config.ts",
-      "vitest.evals.config.ts"
+      "vite.config.ts"
     ]
   },
   "formatter": {

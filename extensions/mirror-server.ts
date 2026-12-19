@@ -15,13 +15,9 @@ import * as fs from "node:fs";
 import * as http from "node:http";
 import * as path from "node:path";
 import type { ExtensionAPI, ExtensionCommandContext, ExtensionContext } from "@earendil-works/pi-coding-agent";
+import { type DilViewState, readDilViewState } from "@kkkiio/dil-core";
 import { WebSocket, WebSocketServer } from "ws";
-import {
-  DIL_VIEW_STATE_ENTRY,
-  type DilViewState,
-  type DilViewStateEntry,
-  parseDilViewState,
-} from "./dil-view-state.ts";
+import { collectDilViewStates, DIL_VIEW_STATE_ENTRY, type DilViewStateEntry } from "./dil-view-state.ts";
 import { readFileLines } from "./file-lines";
 import { readGitChanges } from "./git-changes";
 import { createDilPrompt } from "./system-prompt";
@@ -257,13 +253,7 @@ export default function (pi: ExtensionAPI) {
     if (!ctx || !advancedFeaturesEnabled) return;
     const entries = ctx.sessionManager.getBranch();
     const activeEntries = new Set(entries.map((entry) => entry.id));
-    const latest = new Map(
-      entries.flatMap((entry) => {
-        if (entry.type !== "custom" || entry.customType !== DIL_VIEW_STATE_ENTRY) return [];
-        const data = entry.data as Partial<DilViewStateEntry> | undefined;
-        return data?.messageEntryId ? [[data.messageEntryId, data.viewState] as const] : [];
-      }),
-    );
+    const latest = collectDilViewStates(entries);
     for (const [messageEntryId, { leafId, viewState }] of changes) {
       if (!activeEntries.has(leafId) || JSON.stringify(latest.get(messageEntryId)) === JSON.stringify(viewState))
         continue;
@@ -617,7 +607,7 @@ export default function (pi: ExtensionAPI) {
             break;
           }
           const entry = typeof params.entryId === "string" ? ctx.sessionManager.getEntry(params.entryId) : undefined;
-          const viewState = parseDilViewState(params.viewState);
+          const viewState = readDilViewState(params.viewState);
           const leafId = ctx.sessionManager.getLeafId();
           if (
             entry?.type !== "message" ||

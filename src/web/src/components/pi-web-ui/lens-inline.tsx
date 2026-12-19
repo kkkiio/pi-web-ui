@@ -1,3 +1,4 @@
+import type { DilInlineCodeProps, DilLinkProps, DilTextNodeProps } from "@kkkiio/dil-react";
 import { ArrowUpRightIcon, Loader2Icon } from "lucide-react";
 import { Popover } from "radix-ui";
 import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
@@ -5,19 +6,28 @@ import { Button } from "@/components/ui/button";
 import { getFileLines, openLensFile, rememberLensChoice } from "../../core/lens-client";
 import { type FileLinesResult, type LensReference, lensDestination, lensSpans } from "../../core/lens-reference";
 import { usePiWebUiStore } from "../../core/store";
-import type { DilInlineContent } from "../dil/dil-renderer";
 import { LensCode } from "./lens-code";
 
 let dismissActivePreview: (() => void) | undefined;
 
-/** Render an assistant inline fragment with Lens where its text or destination cites a file. */
-export function LensInline(content: DilInlineContent) {
-  if (content.kind === "link") {
-    const reference = lensDestination(content.value);
-    return reference ? <LensLink reference={reference}>{content.children}</LensLink> : content.fallback;
-  }
-  const { value } = content;
-  const spans = lensSpans(value, content.kind === "code");
+/** Enhance file references in prose after the answer finishes streaming. */
+export function LensText({ value }: DilTextNodeProps) {
+  return renderReferences(value, false);
+}
+
+/** Recognize paths and bare filenames in inline code. */
+export function LensInlineCode({ code }: DilInlineCodeProps) {
+  return renderReferences(code, true);
+}
+
+/** Preview local Markdown destinations and preserve ordinary links. */
+export function LensMarkdownLink({ url, children, fallback }: DilLinkProps) {
+  const reference = lensDestination(url);
+  return reference ? <LensLink reference={reference}>{children}</LensLink> : fallback;
+}
+
+function renderReferences(value: string, code: boolean) {
+  const spans = lensSpans(value, code);
   if (!spans.length) return value;
   return (
     <>

@@ -48,7 +48,7 @@ See [docs/configuration.md](docs/configuration.md) for environment variables, `s
 
 ### Generative UI
 
-Pi uses Dynamic Interface Language (DIL) to show diagrams, side-by-side comparisons, and interactive previews in chat.
+Pi Web UI uses [OpenDIL](https://github.com/kkkiio/opendil) to show diagrams, side-by-side comparisons, and interactive previews in chat.
 
 ![Pi Web UI comparing a rolling deploy with a blue-green deploy side by side](docs/images/dil-deploy-comparison.png)
 

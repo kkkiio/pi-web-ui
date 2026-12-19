@@ -1,6 +1,6 @@
+import type { DilViewState } from "@kkkiio/dil-core";
 import type { ChatStatus } from "ai";
 import type { ComponentType } from "react";
-import type { DilViewState } from "../../../../extensions/dil-view-state.ts";
 
 export type ConnectionState = "connecting" | "connected" | "disconnected";
 export type LightPalette = "warm-paper" | "solarized-light";

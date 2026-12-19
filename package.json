@@ -43,14 +43,10 @@
     "prepack": "npm run build:web",
     "check:extension": "tsc --ignoreConfig --noEmit --strict --skipLibCheck --moduleResolution bundler --module esnext --target es2022 --esModuleInterop --allowImportingTsExtensions --types node extensions/mirror-server.ts",
     "e2e:preview": "node e2e/report/serve.mjs e2e/report-out",
-    "test:dil": "node --test \"src/web/src/core/dil/*.test.ts\" \"src/web/src/components/dil/*.test.ts\" \"extensions/*.test.ts\" \"evals/dil/*.test.ts\" \"conformance/*.test.ts\"",
-    "test:dil:update": "UPDATE_SNAPSHOTS=1 node --test --test-update-snapshots \"src/web/src/core/dil/*.test.ts\" \"src/web/src/components/dil/*.test.ts\" \"extensions/*.test.ts\" \"evals/dil/*.test.ts\" \"conformance/*.test.ts\"",
-    "eval:dil": "node evals/dil/run.ts",
-    "eval:dil:vitest": "vitest run --config vitest.evals.config.ts",
-    "eval:dil:preview": "node evals/dil/preview.mjs",
-    "test:conformance": "node --test \"conformance/*.test.ts\""
+    "test": "node --test \"extensions/*.test.ts\""
   },
   "dependencies": {
+    "@kkkiio/dil-core": "0.3.0",
     "@pierre/diffs": "^1.6.4",
     "ws": "^8.16.0",
     "zustand": "^5.0.14"
@@ -63,6 +59,8 @@
     "@ai-sdk/react": "^3.0.193",
     "@biomejs/biome": "2.4.15",
     "@earendil-works/pi-ai": "^1.5.2",
+    "@kkkiio/dil-react": "0.3.0",
+    "@kkkiio/dil-runtime": "0.3.0",
     "@playwright/test": "^1.61.1",
     "@radix-ui/react-use-controllable-state": "^1.2.2",
     "@streamdown/cjk": "^1.0.3",
@@ -80,8 +78,6 @@
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "cmdk": "^1.1.1",
-    "fast-check": "^4.10.3",
-    "js-tiktoken": "1.0.21",
     "katex": "^0.16.47",
     "lucide-react": "^1.16.0",
     "micromark-util-types": "^2.0.3",
@@ -94,9 +90,7 @@
     "react-markdown": "^10.1.0",
     "rehype-katex": "^7.0.1",
     "remark-breaks": "^4.0.0",
-    "remark-gfm": "^4.0.1",
     "remark-math": "^6.0.0",
-    "remark-parse": "^11.0.0",
     "shiki": "^4.1.0",
     "streamdown": "^2.5.0",
     "tailwind-merge": "^3.6.0",
@@ -106,9 +100,7 @@
     "typescript": "^6.0.3",
     "unified": "^11.0.5",
     "use-stick-to-bottom": "^1.1.4",
-    "vite": "^8.0.14",
-    "vitest": "^5.1.1",
-    "vitest-evals": "^0.18.1"
+    "vite": "^8.0.14"
   },
   "engines": {
     "node": ">=22.19.0"
