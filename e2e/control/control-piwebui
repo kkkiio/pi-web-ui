@@ -1,0 +1,7 @@
+#!/usr/bin/env node
+const { pathToFileURL } = require("node:url");
+const path = require("node:path");
+import(pathToFileURL(path.join(__dirname, "cli.mjs")).href).catch((error) => {
+  console.error(error?.stack ?? String(error));
+  process.exit(1);
+});
