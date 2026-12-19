@@ -93,7 +93,9 @@ test("questions follow Web UI activation and expire on rewind or fork", async ()
   sessionId = "fork";
   assert.throws(() => controller.submit(ctx, reply), /no longer/);
   sessionId = "original";
+  controller.deactivate();
   controller.resetBranch(ctx);
+  controller.activate();
   assert.throws(() => controller.submit(ctx, reply), /no longer/);
 });
 

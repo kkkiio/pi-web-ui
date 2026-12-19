@@ -64,12 +64,14 @@ export function createQuestions(pi: ExtensionAPI) {
   function resetBranch(ctx: ExtensionContext) {
     pending.clear();
     if (
-      enabled &&
       ctx.sessionManager
         .getBranch()
         .some(
           (entry) =>
-            entry.type === "message" && entry.message.role === "toolResult" && entry.message.toolName === QUESTION_TOOL,
+            entry.type === "message" &&
+            entry.message.role === "toolResult" &&
+            entry.message.toolName === QUESTION_TOOL &&
+            readQuestions(entry.message.details)?.sessionId === ctx.sessionManager.getSessionId(),
         )
     ) {
       pi.appendEntry(QUESTION_BOUNDARY, {});
