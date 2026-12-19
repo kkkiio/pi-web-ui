@@ -1,4 +1,12 @@
 import {
+  ANSWER_TYPE,
+  QUESTION_BOUNDARY,
+  QUESTION_TOOL,
+  questionKey,
+  readAnswer,
+  readQuestions,
+} from "../../../../../extensions/question-protocol.ts";
+import {
   addUsageToTotals,
   createUsageTotals,
   extractImages,
@@ -40,6 +48,8 @@ function takeStreamingMessage(published: SessionSlice["streamingMessage"]) {
 
 export const createSessionSlice: StoreSlice<SessionSlice> = (set, get) => ({
   items: [],
+  answers: new Map(),
+  pendingAnswers: new Set(),
   streamingMessage: null,
   chatStatus: "ready",
   compaction: null,
@@ -68,6 +78,23 @@ export const createSessionSlice: StoreSlice<SessionSlice> = (set, get) => ({
     const compaction = sameSession ? get().compaction : null;
     const items = syncToItems(entries, nextId, currentItems);
     const openTools = new Set(currentItems.flatMap((item) => (item.kind === "tool" && item.open ? [item.id] : [])));
+    const answers = new Map<string, string>();
+    const expired = new Set<string>();
+    let boundary = -1;
+    entries.forEach((e, i) => {
+      if (e.type === "custom" && e.customType === QUESTION_BOUNDARY) boundary = i;
+    });
+    for (const [index, entry] of entries.entries()) {
+      if (entry.type === "custom_message" && entry.customType === ANSWER_TYPE) {
+        const a = readAnswer(entry.details);
+        if (a) answers.set(questionKey(a.toolCallId, a.questionIndex), a.answer);
+      }
+      if (index < boundary && entry.message?.toolCallId) expired.add(entry.message.toolCallId);
+    }
+    for (const item of items) {
+      if (item.kind === "tool" && item.name === QUESTION_TOOL)
+        item.expired = expired.has(item.id) || readQuestions(item.outputDetails)?.sessionId !== sync.sessionId;
+    }
     const liveMessage = sameSession && sync.isStreaming ? get().streamingMessage : null;
     const keepStreaming = liveMessage && !items.some((item) => item.id === liveMessage.id);
     if (keepStreaming) {
@@ -104,6 +131,8 @@ export const createSessionSlice: StoreSlice<SessionSlice> = (set, get) => ({
       currentModel: sync.model || null,
       error: null,
       items,
+      answers,
+      pendingAnswers: new Set(sync.pendingAnswers),
       streamingMessage: keepStreaming ? liveMessage : null,
       lastUsage: findLastUsage(entries),
       usageTotals: sumUsageTotals(tree),
@@ -235,6 +264,12 @@ export const createSessionSlice: StoreSlice<SessionSlice> = (set, get) => ({
   },
 
   applyMessageStart: (event) => {
+    if (event.message?.role === "custom" && event.message.customType === ANSWER_TYPE) {
+      const a = readAnswer(event.message.details);
+      if (a)
+        set((state) => ({ answers: new Map(state.answers).set(questionKey(a.toolCallId, a.questionIndex), a.answer) }));
+      return;
+    }
     if (event.message?.role === "assistant") {
       takeStreamingMessage(get().streamingMessage);
       const { id: messageId, timestamp } = event.message;

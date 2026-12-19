@@ -1,4 +1,5 @@
 import { collectDilViewStates } from "../../../../extensions/dil-view-state.ts";
+import { ANSWER_TYPE, readAnswer } from "../../../../extensions/question-protocol.ts";
 import { MAX_IMAGE_DIM, VALID_IMAGE_MIME_TYPES } from "./constants";
 import type { ChatItem, PiMessage, PromptImage, SessionEntry, SessionTreeNode, Usage, UsageTotals } from "./types";
 
@@ -33,6 +34,17 @@ export function syncToItems(
         usage: entry.usage,
       });
       continue;
+    }
+    if (entry.type === "custom_message" && entry.customType === ANSWER_TYPE) {
+      const a = readAnswer(entry.details);
+      if (a)
+        items.push({
+          kind: "system",
+          id: entry.id ?? nextId("answer"),
+          entryId: entry.id,
+          text: a.answer,
+          answerSummary: true,
+        });
     }
     if (entry.type !== "message" || !entry.message) continue;
     const message = entry.message;

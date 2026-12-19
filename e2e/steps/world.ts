@@ -2,6 +2,9 @@ import { expect, type Page } from "@playwright/test";
 import { type PiWebUiHarness, startPiWebUi } from "../harness/pi-process";
 
 export type FixtureName =
+  | "qa-question"
+  | "qa-batch"
+  | "qa-freetext"
   | "image-previews"
   | "prompt-draft"
   | "chat-lifecycle"

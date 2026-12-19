@@ -20,6 +20,9 @@ import processGroupResponses, {
   streamingProcessGroupResponses,
 } from "./responses/process-group.ts";
 import promptDraftResponses from "./responses/prompt-draft.ts";
+import qabatch from "./responses/qa-batch.ts";
+import qafreetext from "./responses/qa-freetext.ts";
+import qaquestion from "./responses/qa-question.ts";
 import reportExportResponses from "./responses/report-export.ts";
 import toolCallViewsResponses from "./responses/tool-call-views.ts";
 import toolFailureResponses from "./responses/tool-failure.ts";
@@ -27,6 +30,9 @@ import transcriptQuoteResponses from "./responses/transcript-quote.ts";
 import workspaceArtifactResponses from "./responses/workspace-artifact.ts";
 
 const responsesByName = {
+  "qa-freetext": qafreetext,
+  "qa-batch": qabatch,
+  "qa-question": qaquestion,
   "image-previews": imageResponses,
   lens: lensResponses,
   "prompt-draft": promptDraftResponses,
