@@ -1,7 +1,7 @@
 import type { DilViewState } from "@kkkiio/dil-core";
 import { DilHostContext, DilRenderer } from "@kkkiio/dil-react";
 import type { DilHost } from "@kkkiio/dil-runtime";
-import { ChevronRightIcon, CopyIcon, EllipsisIcon, MessageSquarePlusIcon } from "lucide-react";
+import { BellIcon, ChevronRightIcon, CopyIcon, EllipsisIcon, MessageSquarePlusIcon } from "lucide-react";
 import { nanoid } from "nanoid";
 import { useEffect, useMemo, useRef } from "react";
 import { Message, MessageContent, MessageResponse } from "@/components/ai-elements/message";
@@ -136,12 +136,24 @@ export function ChatItemView({
           <span aria-hidden>↗</span>
         </button>
       );
-    if (item.answerSummary)
+    if (item.nudge)
       return (
-        <details className="ml-auto max-w-[85%] rounded-xl bg-muted px-3 py-2 text-sm">
-          <summary className="cursor-pointer text-muted-foreground">Answer sent</summary>
-          <p className="whitespace-pre-wrap break-words pt-1">{item.text}</p>
-        </details>
+        <div className="ml-auto flex items-center gap-1.5 px-1 text-xs text-muted-foreground">
+          <BellIcon className="size-3.5" />
+          {item.text}
+        </div>
+      );
+    if (item.answerQuestion !== undefined)
+      return (
+        <div
+          role="group"
+          aria-label="Your answer"
+          data-quote-source="User"
+          className="ml-auto max-w-[85%] whitespace-pre-wrap break-words rounded-2xl bg-secondary px-4 py-3"
+        >
+          {item.answerQuestion && <p className="mb-1 text-sm text-muted-foreground">{item.answerQuestion}</p>}
+          <p>{item.text}</p>
+        </div>
       );
     return (
       <div

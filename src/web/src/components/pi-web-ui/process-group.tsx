@@ -2,6 +2,7 @@ import { ChevronRightIcon } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { reasoningPreview } from "@/components/ai-elements/reasoning";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { UPDATE_TOOL } from "../../../../../extensions/feedback-protocol.ts";
 import { isQuestionTool } from "../../../../../extensions/question-protocol.ts";
 import { usePiWebUiStore } from "../../core/store";
 import { formatToolInvocationTitle, formatToolSummary } from "../../core/tool-summary";
@@ -25,6 +26,15 @@ export function groupTranscript(items: ChatItem[], showThinking: boolean): Trans
   let process: ChatItem[] | undefined;
 
   for (const item of items) {
+    if (item.kind === "tool" && item.name === UPDATE_TOOL && item.state !== "output-error") {
+      const text = (item.input as { message?: unknown } | undefined)?.message;
+      if (item.state !== "output-available") continue;
+      if (typeof text === "string" && text.trim()) {
+        process = undefined;
+        sections.push({ kind: "standalone", item: { kind: "message", role: "assistant", id: item.id, text } });
+        continue;
+      }
+    }
     const assistant = item.kind === "message" && item.role === "assistant";
     const reasoning = assistant && showThinking && (item.thinking || item.reasoning?.trim());
     const tool = item.kind === "tool" && !isQuestionTool(item.name) && !/^sub[-_]?agents?$/i.test(item.name);

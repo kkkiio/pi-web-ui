@@ -179,7 +179,9 @@ export function TranscriptQuoteAction({
               <Button type="button" variant="ghost" size="sm" onClick={() => setNote(undefined)}>
                 Cancel
               </Button>
-              <AddToChatButton disabled={!note.comment?.trim()} />
+              <Button type="submit" size="sm" disabled={!note.comment?.trim()}>
+                Add to Chat
+              </Button>
             </div>
           </form>
         </DialogContent>
@@ -195,7 +197,7 @@ export function TranscriptQuoteAction({
   }
   return createPortal(
     <div
-      className="fixed z-50 flex items-center gap-1 rounded-xl border bg-popover p-1 shadow-md"
+      className="fixed z-50 flex overflow-hidden rounded-xl bg-popover shadow-md ring-1 ring-border [&>button]:rounded-none [&>button]:focus-visible:ring-inset [&>button:not(:only-child)]:size-9 [&>button+button]:border-l"
       style={{ left: selection.left, top: selection.top }}
       onPointerDown={(event) => event.preventDefault()}
     >

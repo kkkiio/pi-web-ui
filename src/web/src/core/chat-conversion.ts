@@ -1,7 +1,18 @@
 import { collectDilViewStates } from "../../../../extensions/dil-view-state.ts";
-import { ANSWER_TYPE, PLAN_TYPE, planFromEntry, readAnswer } from "../../../../extensions/question-protocol.ts";
+import { NUDGE_TEXT } from "../../../../extensions/feedback-protocol.ts";
+import {
+  ANSWER_TYPE,
+  PLAN_TYPE,
+  planFromEntry,
+  readAnswer,
+  readQuestions,
+} from "../../../../extensions/question-protocol.ts";
 import { MAX_IMAGE_DIM, VALID_IMAGE_MIME_TYPES } from "./constants";
 import type { ChatItem, PiMessage, PromptImage, SessionEntry, SessionTreeNode, Usage, UsageTotals } from "./types";
+
+export function nudgeItem(id: string, entryId?: string): ChatItem {
+  return { kind: "system", id, entryId, text: "You nudged Pi", nudge: true };
+}
 
 export function syncToItems(
   entries: SessionEntry[],
@@ -66,7 +77,8 @@ export function syncToItems(
           id: entry.id ?? nextId("answer"),
           entryId: entry.id,
           text: a.answer,
-          answerSummary: true,
+          answerQuestion:
+            readQuestions(tools.get(a.toolCallId)?.outputDetails)?.questions[a.questionIndex]?.question ?? "",
         });
     }
     if (entry.type !== "message" || !entry.message) continue;
@@ -78,6 +90,10 @@ export function syncToItems(
     if (message.role === "user") {
       const text = extractText(message.content);
       const images = extractImages(message.content);
+      if (text === NUDGE_TEXT && !images.length) {
+        items.push(nudgeItem(entry.id ?? nextId("nudge"), entry.id));
+        continue;
+      }
       if (text || images.length > 0) {
         items.push({
           kind: "message",

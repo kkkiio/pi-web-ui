@@ -18,6 +18,8 @@ import type { ExtensionAPI, ExtensionCommandContext, ExtensionContext } from "@e
 import { type DilViewState, readDilViewState } from "@kkkiio/dil-core";
 import { WebSocket, WebSocketServer } from "ws";
 import { collectDilViewStates, DIL_VIEW_STATE_ENTRY, type DilViewStateEntry } from "./dil-view-state.ts";
+import { createFeedback } from "./feedback.ts";
+import { NUDGE_TEXT, type NudgeState } from "./feedback-protocol.ts";
 import { readFileLines } from "./file-lines";
 import { readGitChanges } from "./git-changes";
 import { createPlans } from "./plans.ts";
@@ -204,10 +206,16 @@ export default function (pi: ExtensionAPI) {
   const pendingViewStates = new Map<string, { leafId: string; viewState: DilViewState }>();
   let navigatingTree = false;
   let compacting = false;
+  let nudge: NudgeState | null = null;
+  function updateNudge(next: NudgeState | null) {
+    nudge = next;
+    broadcast({ type: "event", event: "nudge_state", payload: { nudge } });
+  }
   let latestExecuteCtx: ExtensionCommandContext | null = null;
   type LiveToolEvent = { type: "event"; event: string; payload: Record<string, unknown> };
   const liveToolEvents = new Map<string, { start: LiveToolEvent; update?: LiveToolEvent }>();
   const plans = createPlans(pi, () => broadcast({ type: "event", event: "plans_changed", payload: {} }));
+  const feedback = createFeedback(pi);
   const questions = createQuestions(pi);
   const dilPrompt = createDilPrompt(pi);
   let serverStarting: Promise<void> | null = null;
@@ -273,12 +281,14 @@ export default function (pi: ExtensionAPI) {
   // Helper: stop the server
   // ═══════════════════════════════════════
   function stopServer() {
+    nudge = null;
     viewStateScope = randomUUID();
     clearTimeout(viewStateTimer);
     viewStateTimer = undefined;
     pendingViewStates.clear();
     plans.deactivate();
     questions.deactivate();
+    feedback.deactivate();
     dilPrompt.deactivate();
     cancelServerStart?.();
     advancedFeaturesEnabled = false;
@@ -348,6 +358,7 @@ export default function (pi: ExtensionAPI) {
         if (latestCtx !== ctx) return;
         plans.activate();
         questions.activate();
+        feedback.activate();
         dilPrompt.activate();
       } catch (error) {
         stopServer();
@@ -396,6 +407,8 @@ export default function (pi: ExtensionAPI) {
   for (const eventType of eventTypes) {
     pi.on(eventType as Parameters<ExtensionAPI["on"]>[0], async (event: unknown, ctx: ExtensionContext) => {
       latestCtx = ctx;
+      if (eventType === "agent_start" && advancedFeaturesEnabled) updateNudge({ token: randomUUID(), pending: false });
+      if (eventType === "agent_end" && nudge) updateNudge(null);
       if (eventType === "agent_end" && !ctx.hasPendingMessages()) questions.pending.clear();
       if (eventType === "session_before_compact") compacting = true;
       if (eventType === "session_compact" || eventType === "session_compact_failed") compacting = false;
@@ -425,6 +438,7 @@ export default function (pi: ExtensionAPI) {
     latestCtx = ctx;
     plans.close();
     questions.resetBranch(ctx);
+    nudge = null;
     viewStateScope = randomUUID();
     clearTimeout(viewStateTimer);
     viewStateTimer = undefined;
@@ -459,7 +473,6 @@ export default function (pi: ExtensionAPI) {
   // Capture user messages for title generation via message_start
   pi.on("message_start", async (event, ctx) => {
     latestCtx = ctx;
-    if (titleSet) return;
     const msg = event.message;
     if (!msg || msg.role !== "user") return;
     const content = msg.content;
@@ -475,6 +488,11 @@ export default function (pi: ExtensionAPI) {
       );
       if (tb) text = tb.text;
     }
+    if (text === NUDGE_TEXT) {
+      if (nudge?.pending) updateNudge({ token: randomUUID(), pending: false });
+      return;
+    }
+    if (titleSet) return;
     if (text) userMessages.push(text.substring(0, 300));
   });
 
@@ -583,6 +601,7 @@ export default function (pi: ExtensionAPI) {
         viewStateScope,
         sessionId: ctx.sessionManager.getSessionId(),
         pendingAnswers: [...questions.pending],
+        nudge,
         isStreaming: !ctx.isIdle(),
         compacting,
         contextUsage,
@@ -643,6 +662,24 @@ export default function (pi: ExtensionAPI) {
         case "read_plan": {
           if (!ctx || !advancedFeaturesEnabled || navigatingTree) throw new Error("Plan unavailable.");
           sendTo(ws, success({ markdown: plans.read(ctx.sessionManager, params.planId) }));
+          break;
+        }
+        case "nudge": {
+          if (
+            !ctx ||
+            !advancedFeaturesEnabled ||
+            navigatingTree ||
+            compacting ||
+            ctx.isIdle() ||
+            !nudge ||
+            nudge.token !== params.token
+          )
+            throw new Error("Pi is no longer working on this request.");
+          if (!nudge.pending) {
+            pi.sendUserMessage(NUDGE_TEXT, { deliverAs: "steer" });
+            updateNudge({ ...nudge, pending: true });
+          }
+          sendTo(ws, success());
           break;
         }
         case "answer_question": {

@@ -8,6 +8,7 @@ export type FixtureName =
   | "qa-batch"
   | "qa-freetext"
   | "image-previews"
+  | "nudge"
   | "prompt-draft"
   | "chat-lifecycle"
   | "workspace-artifact"
