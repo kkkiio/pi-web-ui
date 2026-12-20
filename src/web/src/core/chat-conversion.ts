@@ -1,5 +1,5 @@
 import { collectDilViewStates } from "../../../../extensions/dil-view-state.ts";
-import { ANSWER_TYPE, readAnswer } from "../../../../extensions/question-protocol.ts";
+import { ANSWER_TYPE, PLAN_TYPE, readAnswer, readPlan } from "../../../../extensions/question-protocol.ts";
 import { MAX_IMAGE_DIM, VALID_IMAGE_MIME_TYPES } from "./constants";
 import type { ChatItem, PiMessage, PromptImage, SessionEntry, SessionTreeNode, Usage, UsageTotals } from "./types";
 
@@ -34,6 +34,10 @@ export function syncToItems(
         usage: entry.usage,
       });
       continue;
+    }
+    if (entry.type === "custom_message" && entry.customType === PLAN_TYPE) {
+      const plan = readPlan(entry.details);
+      if (plan) items.push({ kind: "system", id: plan.planId, entryId: entry.id, text: plan.topic, plan });
     }
     if (entry.type === "custom_message" && entry.customType === ANSWER_TYPE) {
       const a = readAnswer(entry.details);

@@ -20,6 +20,7 @@ import { WebSocket, WebSocketServer } from "ws";
 import { collectDilViewStates, DIL_VIEW_STATE_ENTRY, type DilViewStateEntry } from "./dil-view-state.ts";
 import { readFileLines } from "./file-lines";
 import { readGitChanges } from "./git-changes";
+import { createPlans } from "./plans.ts";
 import { createQuestions } from "./questions.ts";
 import { createDilPrompt } from "./system-prompt";
 
@@ -206,6 +207,7 @@ export default function (pi: ExtensionAPI) {
   let latestExecuteCtx: ExtensionCommandContext | null = null;
   type LiveToolEvent = { type: "event"; event: string; payload: Record<string, unknown> };
   const liveToolEvents = new Map<string, { start: LiveToolEvent; update?: LiveToolEvent }>();
+  const plans = createPlans(pi, () => broadcast({ type: "event", event: "plans_changed", payload: {} }));
   const questions = createQuestions(pi);
   const dilPrompt = createDilPrompt(pi);
   let serverStarting: Promise<void> | null = null;
@@ -275,6 +277,7 @@ export default function (pi: ExtensionAPI) {
     clearTimeout(viewStateTimer);
     viewStateTimer = undefined;
     pendingViewStates.clear();
+    plans.deactivate();
     questions.deactivate();
     dilPrompt.deactivate();
     cancelServerStart?.();
@@ -343,6 +346,7 @@ export default function (pi: ExtensionAPI) {
       try {
         await startServer();
         if (latestCtx !== ctx) return;
+        plans.activate();
         questions.activate();
         dilPrompt.activate();
       } catch (error) {
@@ -419,6 +423,7 @@ export default function (pi: ExtensionAPI) {
 
   pi.on("session_tree", async (event: unknown, ctx: ExtensionContext) => {
     latestCtx = ctx;
+    plans.close();
     questions.resetBranch(ctx);
     viewStateScope = randomUUID();
     clearTimeout(viewStateTimer);
@@ -635,6 +640,11 @@ export default function (pi: ExtensionAPI) {
           break;
         }
 
+        case "read_plan": {
+          if (!ctx || !advancedFeaturesEnabled || navigatingTree) throw new Error("Plan unavailable.");
+          sendTo(ws, success({ markdown: plans.read(ctx.sessionManager, params.planId) }));
+          break;
+        }
         case "answer_question": {
           if (!ctx || !advancedFeaturesEnabled || navigatingTree || compacting || params.scope !== viewStateScope)
             throw new Error("Question unavailable. Refresh the conversation.");
@@ -654,7 +664,9 @@ export default function (pi: ExtensionAPI) {
           flushViewStates();
           const message = typeof params.message === "string" ? params.message : "";
           const images = Array.isArray(params.images) ? (params.images as BrowserImage[]) : [];
-          if (images.length) {
+          const plan = advancedFeaturesEnabled && /^\/plan(?:\s+([\s\S]*))?$/.exec(message.trim());
+          if (plan && !plan[1]?.trim()) throw new Error("Enter a topic after /plan.");
+          if (images.length || plan) {
             const validMimes = ["image/png", "image/jpeg", "image/gif", "image/webp"];
             const content: Array<TextContentBlock | ImageContentBlock> = [
               { type: "text", text: message || "(see attached image)" },
@@ -669,7 +681,13 @@ export default function (pi: ExtensionAPI) {
                 | "image/webp";
               content.push({ type: "image", data, mimeType });
             }
-            pi.sendUserMessage(content.some((block) => block.type === "image") ? content : message);
+            if (plan)
+              plans.start(
+                ctx.sessionManager,
+                plan[1].trim(),
+                content.filter((block) => block.type === "image"),
+              );
+            else pi.sendUserMessage(content.some((block) => block.type === "image") ? content : message);
           } else {
             pi.sendUserMessage(message);
           }

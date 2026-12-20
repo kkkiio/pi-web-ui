@@ -16,7 +16,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
-import { QUESTION_TOOL, readQuestions } from "../../../../../extensions/question-protocol.ts";
+import { isQuestionTool, readQuestions } from "../../../../../extensions/question-protocol.ts";
 import { usePiWebUiStore } from "../../core/store";
 import { formatToolSummary, isToolExpandable } from "../../core/tool-summary";
 import type { ChatItem } from "../../core/types";
@@ -119,6 +119,23 @@ export function ChatItemView({
   }
 
   if (item.kind === "system") {
+    const plan = item.plan;
+    if (plan)
+      return (
+        <button
+          className="flex w-full items-center gap-3 rounded-xl border bg-card p-4 text-left text-sm hover:bg-accent"
+          type="button"
+          onClick={() =>
+            usePiWebUiStore
+              .getState()
+              .upsertRightPanelTab({ kind: "plan", id: "plan", title: "Plan", plan, revision: 0 })
+          }
+        >
+          <span className="rounded-md bg-muted px-2 py-1 text-xs font-semibold">Plan</span>
+          <span className="min-w-0 flex-1 truncate">{plan.topic}</span>
+          <span aria-hidden>↗</span>
+        </button>
+      );
     if (item.answerSummary)
       return (
         <details className="ml-auto max-w-[85%] rounded-xl bg-muted px-3 py-2 text-sm">
@@ -141,7 +158,7 @@ export function ChatItemView({
   }
 
   if (item.kind === "tool") {
-    if (item.name === QUESTION_TOOL && item.state === "output-available") {
+    if (isQuestionTool(item.name) && item.state === "output-available") {
       const set = readQuestions(item.outputDetails);
       if (set) return <QuestionCards callId={item.id} questions={set.questions} expired={item.expired} />;
     }

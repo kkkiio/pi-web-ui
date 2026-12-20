@@ -15,6 +15,8 @@ import exportClarifyResponses from "./responses/export-clarify.ts";
 import externalArtifactResponses from "./responses/external-artifact.ts";
 import imageResponses from "./responses/image-previews.ts";
 import lensResponses from "./responses/lens.ts";
+import planapproval from "./responses/plan-approval.ts";
+import plankickoff from "./responses/plan-kickoff.ts";
 import processGroupResponses, {
   realisticProcessGroupResponses,
   streamingProcessGroupResponses,
@@ -30,6 +32,8 @@ import transcriptQuoteResponses from "./responses/transcript-quote.ts";
 import workspaceArtifactResponses from "./responses/workspace-artifact.ts";
 
 const responsesByName = {
+  "plan-approval": planapproval,
+  "plan-kickoff": plankickoff,
   "qa-freetext": qafreetext,
   "qa-batch": qabatch,
   "qa-question": qaquestion,
