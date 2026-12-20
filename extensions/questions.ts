@@ -2,10 +2,14 @@ import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-a
 import { Type } from "typebox";
 import {
   ANSWER_TYPE,
+  APPROVAL_TOOL,
+  APPROVE,
+  isQuestionTool,
   QUESTION_BOUNDARY,
   QUESTION_TOOL,
   questionKey,
   readAnswer,
+  readPlan,
   readQuestions,
 } from "./question-protocol.ts";
 
@@ -70,7 +74,7 @@ export function createQuestions(pi: ExtensionAPI) {
           (entry) =>
             entry.type === "message" &&
             entry.message.role === "toolResult" &&
-            entry.message.toolName === QUESTION_TOOL &&
+            isQuestionTool(entry.message.toolName) &&
             readQuestions(entry.message.details)?.sessionId === ctx.sessionManager.getSessionId(),
         )
     ) {
@@ -98,18 +102,26 @@ export function createQuestions(pi: ExtensionAPI) {
       const q = set?.questions[questionIndex];
       if (
         result.isError ||
-        result.toolName !== QUESTION_TOOL ||
+        !isQuestionTool(result.toolName) ||
         set?.sessionId !== ctx.sessionManager.getSessionId() ||
         !q
       )
         break;
+      const plan =
+        result.toolName === APPROVAL_TOOL ? readPlan((result.details as { plan?: unknown })?.plan) : undefined;
+      const approve = params.action === "approve";
+      if (plan && !approve && params.action !== "request_changes") throw new Error("Choose a plan action.");
+      if (plan && approve) answer.answer = APPROVE;
+      const content = plan
+        ? `Plan: ${plan.topic}\nBrief path: ${plan.path}\n${approve ? "Approved. Implement this plan now." : `Changes requested. Continue planning. Feedback: ${answer.answer}`}`
+        : `Question: ${q.question}\nAnswer: ${answer.answer}`;
       pending.add(key);
       try {
         pi.sendMessage(
           {
             customType: ANSWER_TYPE,
-            content: `Question: ${q.question}\nAnswer: ${answer.answer}`,
-            details: answer,
+            content,
+            details: plan ? { ...answer, planId: plan.planId, action: params.action } : answer,
             display: true,
           },
           { deliverAs: "steer", triggerTurn: true },

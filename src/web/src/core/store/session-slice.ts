@@ -1,7 +1,7 @@
 import {
   ANSWER_TYPE,
+  isQuestionTool,
   QUESTION_BOUNDARY,
-  QUESTION_TOOL,
   questionKey,
   readAnswer,
   readQuestions,
@@ -92,9 +92,11 @@ export const createSessionSlice: StoreSlice<SessionSlice> = (set, get) => ({
       if (index < boundary && entry.message?.toolCallId) expired.add(entry.message.toolCallId);
     }
     for (const item of items) {
-      if (item.kind === "tool" && item.name === QUESTION_TOOL)
+      if (item.kind === "tool" && isQuestionTool(item.name))
         item.expired = expired.has(item.id) || readQuestions(item.outputDetails)?.sessionId !== sync.sessionId;
     }
+    const plans = items.flatMap((item) => (item.kind === "system" && item.plan ? [item.plan] : []));
+    const latestPlan = plans.at(-1);
     const liveMessage = sameSession && sync.isStreaming ? get().streamingMessage : null;
     const keepStreaming = liveMessage && !items.some((item) => item.id === liveMessage.id);
     if (keepStreaming) {
@@ -145,6 +147,10 @@ export const createSessionSlice: StoreSlice<SessionSlice> = (set, get) => ({
       thinkingLevel: sync.thinkingLevel || "off",
       tree,
     });
+    const openPlan = get().rightPanelTabs.find((tab) => tab.kind === "plan");
+    if (openPlan && !plans.some((p) => p.planId === openPlan.plan.planId)) get().closeRightPanelTab("plan");
+    if (latestPlan && !currentItems.some((item) => item.id === latestPlan.planId))
+      get().upsertRightPanelTab({ id: "plan", title: "Plan", kind: "plan", plan: latestPlan, revision: 0 });
     for (const event of sync.liveEvents ?? []) dispatchPiEvent(get(), event);
     set((state) => ({
       items: state.items.map((item) =>

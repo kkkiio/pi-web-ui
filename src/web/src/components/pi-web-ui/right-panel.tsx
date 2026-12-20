@@ -1,4 +1,4 @@
-import { FileCodeIcon, GitCompareIcon, Loader2Icon, RotateCwIcon, XIcon } from "lucide-react";
+import { FileCodeIcon, GitCompareIcon, Loader2Icon, NotebookPenIcon, RotateCwIcon, XIcon } from "lucide-react";
 import {
   type CSSProperties,
   lazy,
@@ -16,6 +16,7 @@ import { openLensFile } from "../../core/lens-client";
 import type { RightPanelTab } from "../../core/types";
 import type { TranscriptQuote } from "./transcript-quote";
 
+const PlanPanel = lazy(() => import("./plan-panel"));
 const GitDiffTab = lazy(() => import("./git-diff-tab"));
 const LensFileTab = lazy(() => import("./lens-file-tab"));
 
@@ -135,7 +136,9 @@ export function RightPanel({
                   onClick={() => onSelectTab(tab.id)}
                   type="button"
                 >
-                  {tab.kind === "lens" ? (
+                  {tab.kind === "plan" ? (
+                    <NotebookPenIcon className="size-3.5" />
+                  ) : tab.kind === "lens" ? (
                     <FileCodeIcon className="size-3.5 shrink-0" />
                   ) : (
                     <GitCompareIcon className="size-3.5 shrink-0" />
@@ -177,11 +180,17 @@ export function RightPanel({
             fallback={
               <div role="status" className="flex items-center gap-2 p-4 text-muted-foreground text-sm">
                 <Loader2Icon className="size-4 animate-spin" />
-                {activeTab.kind === "lens" ? "Loading file" : "Loading changes"}
+                {activeTab.kind === "plan"
+                  ? "Loading plan"
+                  : activeTab.kind === "lens"
+                    ? "Loading file"
+                    : "Loading changes"}
               </div>
             }
           >
-            {activeTab.kind === "lens" ? (
+            {activeTab.kind === "plan" ? (
+              <PlanPanel key={activeTab.plan.planId} tab={activeTab} onQuote={onQuote} />
+            ) : activeTab.kind === "lens" ? (
               <LensFileTab key={activeTab.id} tab={activeTab} />
             ) : (
               <GitDiffTab tab={activeTab} theme={theme} onQuote={onQuote} onRetry={() => onRefreshTab(activeTab)} />

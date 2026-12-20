@@ -32,7 +32,7 @@ export async function cmdLaunch(args) {
   }
 
   const runDir = mkdtempSync(path.join(tmpdir(), "piwebui-control-"));
-  for (const name of ["workspace", "external", "agent", "sessions", "plans"]) {
+  for (const name of ["workspace", "external", "agent", "sessions"]) {
     mkdirSync(path.join(runDir, name), { recursive: true });
   }
   const workspaceDir = path.join(runDir, "workspace");
@@ -51,7 +51,7 @@ export async function cmdLaunch(args) {
     sessionDir: path.join(runDir, "sessions"),
     agentDir: path.join(runDir, "agent"),
     externalDir: path.join(runDir, "external"),
-    plansDir: path.join(runDir, "plans"),
+    plansDir: path.join(runDir, "sessions", "plans"),
     fixture,
     model,
     git,

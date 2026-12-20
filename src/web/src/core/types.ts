@@ -68,6 +68,7 @@ export type ChatItem =
       text: string;
       tone?: SystemTone;
       answerSummary?: boolean;
+      plan?: import("../../../../extensions/question-protocol.ts").Plan;
       entryId?: string;
       relatedEntryIds?: string[];
     };
@@ -292,7 +293,14 @@ export type GitDiffPanelTab = {
   updatedAt: number;
 };
 
-export type RightPanelTab = GitDiffPanelTab | import("./lens-client").LensPanelTab;
+export type PlanTab = {
+  kind: "plan";
+  title: "Plan";
+  id: "plan";
+  plan: import("../../../../extensions/question-protocol.ts").Plan;
+  revision: number;
+};
+export type RightPanelTab = PlanTab | GitDiffPanelTab | import("./lens-client").LensPanelTab;
 
 export type ExtensionDialog = {
   id: string;

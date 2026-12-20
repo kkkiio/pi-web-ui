@@ -2,6 +2,8 @@ import { expect, type Page } from "@playwright/test";
 import { type PiWebUiHarness, startPiWebUi } from "../harness/pi-process";
 
 export type FixtureName =
+  | "plan-kickoff"
+  | "plan-approval"
   | "qa-question"
   | "qa-batch"
   | "qa-freetext"

@@ -37,9 +37,11 @@ function quoteSource(node: Node | null) {
 
 export function TranscriptQuoteAction({
   transcriptRef,
+  label = "Add to Chat",
   disabled,
   onQuote,
 }: {
+  label?: string;
   transcriptRef: RefObject<HTMLDivElement | null>;
   disabled: boolean;
   onQuote: (quote: TranscriptQuote) => void;
@@ -73,9 +75,19 @@ export function TranscriptQuoteAction({
         setSelection(null);
         return;
       }
+      const range = selected.getRangeAt(0);
+      const section =
+        label === "Comment"
+          ? Array.from(start.querySelectorAll("h1,h2,h3,h4,h5,h6"))
+              .filter((h) => range.comparePoint(h, 0) <= 0)
+              .at(-1)?.textContent
+          : null;
       setSelection({
         text: selected.toString(),
-        source: start === end ? start.dataset.quoteSource || "Transcript" : "Transcript",
+        source:
+          start === end
+            ? [start.dataset.quoteSource || "Transcript", section].filter(Boolean).join(" · ")
+            : "Transcript",
         left: Math.max(8, Math.min(rect.left, window.innerWidth - 200)),
         top: Math.max(8, Math.min(rect.bottom + 8, window.innerHeight - 48)),
       });
@@ -98,7 +110,7 @@ export function TranscriptQuoteAction({
       document.removeEventListener("keydown", onKeyDown, true);
       window.removeEventListener("resize", dismiss);
     };
-  }, [disabled, transcriptRef]);
+  }, [disabled, transcriptRef, label]);
 
   if (!selection || disabled) return null;
   return createPortal(
@@ -114,7 +126,7 @@ export function TranscriptQuoteAction({
         window.getSelection()?.removeAllRanges();
       }}
     >
-      <QuoteIcon className="size-4" /> Add to Chat
+      <QuoteIcon className="size-4" /> {label}
     </Button>,
     document.body,
   );

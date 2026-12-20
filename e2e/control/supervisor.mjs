@@ -38,7 +38,6 @@ const piEnv = {
   PI_WEB_UI_HOST: "127.0.0.1",
   PI_WEB_UI_PORT: String(state.port),
   PI_WEB_UI_STATIC_DIR: path.join(repo, "dist"),
-  PI_WEBUI_PLANS_DIR: state.plansDir,
 };
 if (state.fixture) {
   piEnv.PI_WEB_UI_E2E_FIXTURE = state.fixture;

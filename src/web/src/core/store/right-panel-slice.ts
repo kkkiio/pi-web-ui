@@ -76,6 +76,10 @@ export const createRightPanelSlice: StoreSlice<RightPanelSlice> = (set, get) => 
   },
 
   refreshRightPanelTab: (tab) => {
+    if (tab.kind === "plan")
+      set((state) => ({
+        rightPanelTabs: state.rightPanelTabs.map((t) => (t.kind === "plan" ? { ...t, revision: t.revision + 1 } : t)),
+      }));
     if (tab.kind === "git-diff") void get().openGitDiff();
   },
 

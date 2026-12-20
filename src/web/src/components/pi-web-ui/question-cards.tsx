@@ -49,13 +49,19 @@ function QuestionCard({
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
   const busy = pending || sending;
-  async function submit(value: string) {
+  async function submit(value: string, approve = false) {
     if (!value.trim() || busy || !connected) return;
     setSending(true);
     setError("");
     const store = usePiWebUiStore.getState();
     try {
-      await store.send("answer_question", { scope, toolCallId: callId, questionIndex: index, answer: value.trim() });
+      await store.send("answer_question", {
+        scope,
+        action: question.approval ? (approve ? "approve" : "request_changes") : undefined,
+        toolCallId: callId,
+        questionIndex: index,
+        answer: value.trim(),
+      });
     } catch (e) {
       setError(e instanceof Error ? e.message : "Could not send answer.");
     } finally {
@@ -83,12 +89,14 @@ function QuestionCard({
               key={option}
               type="button"
               aria-label={option}
-              onClick={() => void submit(option)}
+              onClick={() => void submit(option, true)}
               className="flex min-w-0 items-center gap-2 rounded-lg px-3 py-2 text-left hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60 first:bg-muted"
             >
               <span className="text-xs tabular-nums text-muted-foreground">{i + 1}</span>
               <span className="min-w-0 break-words">{option}</span>
-              {i === 0 && <span className="ml-auto text-xs text-muted-foreground">Recommended</span>}
+              {i === 0 && !question.approval && (
+                <span className="ml-auto text-xs text-muted-foreground">Recommended</span>
+              )}
             </button>
           ))}
           <form
@@ -100,7 +108,9 @@ function QuestionCard({
           >
             <Input
               aria-label="Your answer"
-              placeholder={question.options?.length ? "Other answer…" : "Your answer…"}
+              placeholder={
+                question.approval ? "Describe changes…" : question.options?.length ? "Other answer…" : "Your answer…"
+              }
               value={text}
               onChange={(e) => setText(e.target.value)}
             />

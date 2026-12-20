@@ -1,3 +1,4 @@
+import { PLAN_TYPE } from "../../../../../extensions/question-protocol.ts";
 import type { RpcEvent, StateSyncPayload, WsEvent } from "../types";
 import type { PiWebUiStore } from "./types";
 
@@ -14,6 +15,11 @@ export function dispatchPiEvent(store: PiWebUiStore, data: WsEvent) {
 
   const event = { type: data.event, ...payload } as RpcEvent;
   switch (event.type) {
+    case "plans_changed": {
+      const tab = store.rightPanelTabs.find((t) => t.kind === "plan");
+      if (tab) store.refreshRightPanelTab(tab);
+      break;
+    }
     case "agent_start":
       store.applyAgentStart();
       break;
@@ -21,10 +27,13 @@ export function dispatchPiEvent(store: PiWebUiStore, data: WsEvent) {
       store.applyAgentEnd();
       break;
     case "turn_end":
-    case "session_tree":
+    case "session_tree": {
+      const plan = store.rightPanelTabs.find((t) => t.kind === "plan");
+      if (plan) store.refreshRightPanelTab(plan);
       void store.requestConversationSync({ debounce: true });
       store.requestGitStatusRefresh({ debounce: true });
       break;
+    }
     case "message_start":
       store.applyMessageStart(event);
       break;
@@ -32,6 +41,7 @@ export function dispatchPiEvent(store: PiWebUiStore, data: WsEvent) {
       store.applyMessageUpdate(event);
       break;
     case "message_end":
+      if (event.message?.customType === PLAN_TYPE) void store.requestConversationSync({ debounce: true });
       store.applyMessageEnd(event);
       break;
     case "tool_execution_start":
