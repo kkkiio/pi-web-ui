@@ -1,4 +1,4 @@
-import { PLAN_TYPE } from "../../../../../extensions/question-protocol.ts";
+import { CREATE_PLAN_TOOL, PLAN_TYPE } from "../../../../../extensions/question-protocol.ts";
 import type { RpcEvent, StateSyncPayload, WsEvent } from "../types";
 import type { PiWebUiStore } from "./types";
 
@@ -41,7 +41,8 @@ export function dispatchPiEvent(store: PiWebUiStore, data: WsEvent) {
       store.applyMessageUpdate(event);
       break;
     case "message_end":
-      if (event.message?.customType === PLAN_TYPE) void store.requestConversationSync({ debounce: true });
+      if (event.message?.customType === PLAN_TYPE || event.message?.toolName === CREATE_PLAN_TOOL)
+        void store.requestConversationSync({ debounce: true });
       store.applyMessageEnd(event);
       break;
     case "tool_execution_start":

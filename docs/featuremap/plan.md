@@ -13,7 +13,9 @@
 
 在[输入框](./composer.md)输入 `/`，选中 `/plan` 后填写主题并发送。也可以直接输入 `/plan 离线导出`。点击 Plan 面板里的 Copy path 可复制文档路径。通常文件保存在 Pi 按工作目录划分的会话目录下的 `plans/` 中。如果没有可用的会话目录，或目录位于工作区内，文档会放在临时目录。
 
-每次发送命令都会创建独立文档。点击对话里的 Plan 卡片可重新打开对应文档。即使标题相同，之前尚未回答的批准卡片也仍然对应原来的文档。
+发送后，对话先显示你的原始需求。Pi 初步调研后为方案起标题，创建文档，右侧自动打开 Plan 面板。文件名由日期和简短的英文名称组成，例如 `2026-12-20-offline-export.md`。同一天用相同名称创建另一份方案时，新文件名会追加 8 位短后缀。
+
+点击对话里的 Plan 卡片可重新打开对应文档。即使标题相同，之前尚未回答的批准卡片也仍然对应原来的文档。
 
 ## Driving it with control-piwebui
 
@@ -26,6 +28,7 @@ start_plan() {
   control-piwebui launch --fixture "$1"
   plan_browser open
   control-piwebui agent prompt --text "/plan Offline export"
+  plan_browser wait --role button --name "Plan Offline export" --exact
   plan_browser wait --text "Export selected files."
   control-piwebui agent wait-idle
 }

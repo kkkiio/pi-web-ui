@@ -5,7 +5,7 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { createPlans } from "./plans.ts";
-import { APPROVAL_TOOL, APPROVE, type Plan } from "./question-protocol.ts";
+import { APPROVAL_TOOL, APPROVE, CREATE_PLAN_TOOL, PLAN_TYPE, type Plan } from "./question-protocol.ts";
 import { createQuestions } from "./questions.ts";
 
 test("plans stay on their branch and approval refers to the requested document", async (t) => {
@@ -24,20 +24,23 @@ test("plans stay on their branch and approval refers to the requested document",
     },
   } as unknown as ExtensionContext;
   const session = ctx.sessionManager;
-  let execute!: (
+  type Execute = (
     id: string,
-    args: { planId: string },
+    args: Record<string, string>,
     signal: undefined,
     update: undefined,
     ctx: ExtensionContext,
-  ) => Promise<{ details: unknown }>;
-  const sent: { content: string; details: Plan }[] = [];
+  ) => Promise<{ details: unknown; content: { text: string }[] }>;
+  let execute!: Execute;
+  let create!: Execute;
+  const sent: { content: string; details: { topic: string } }[] = [];
   const pi = {
     getActiveTools: () => tools,
     setActiveTools: (names: string[]) => {
       tools = names;
     },
-    registerTool(tool: { name: string; execute: typeof execute }) {
+    registerTool(tool: { name: string; execute: Execute }) {
+      if (tool.name === CREATE_PLAN_TOOL) create = tool.execute;
       if (tool.name === APPROVAL_TOOL) execute = tool.execute;
     },
     sendMessage(m: (typeof sent)[number]) {
@@ -56,24 +59,35 @@ test("plans stay on their branch and approval refers to the requested document",
   assert.ok(tools.includes(APPROVAL_TOOL));
   const questions = createQuestions(pi);
   questions.activate();
-  plans.start(
-    session,
-    "同步 / export",
-    [],
-    "<quote>\n<source>Assistant</source>\n<text>Keep this file.</text>\n</quote>",
-  );
+  const draft = async (slug = "offline-export", content = "# Draft") => {
+    const result = await create("draft", { title: "离线导出", slug, content }, undefined, undefined, ctx);
+    const plan = result.details as Plan;
+    assert.ok(result.content[0].text.includes(plan.planId));
+    assert.ok(result.content[0].text.includes(plan.path));
+    branch.push({ type: "message", message: { role: "toolResult", toolName: CREATE_PLAN_TOOL, details: plan } });
+    return plan;
+  };
+  await assert.rejects(draft(), /Start a plan/);
+  plans.start("同步 / export", [], "<quote>\n<source>Assistant</source>\n<text>Keep this file.</text>\n</quote>");
   assert.ok(sent[0].content.includes("<text>Keep this file.</text>"));
   assert.equal(sent[0].details.topic, "同步 / export");
-  const first = sent[0].details;
+  await assert.rejects(draft("../escape"), /slug/);
+  await assert.rejects(draft("valid", "  "), /Markdown/);
+  const first = await draft();
+  assert.equal(first.title, "离线导出");
   assert.equal(dirname(first.path), join(dir, "plans"));
-  assert.ok(sent[0].content.includes(first.path));
+  assert.match(first.path, /\d{4}-\d{2}-\d{2}-offline-export\.md$/);
   const request = () => execute("call", { planId: first.planId }, undefined, undefined, ctx);
-  await assert.rejects(request(), /Write the brief/);
-  writeFileSync(first.path, "# Draft");
-  plans.start(session, first.topic, [{ type: "image", data: "abc", mimeType: "image/png" }]);
-  assert.notEqual(sent[1].details.path, first.path);
+  await assert.rejects(draft(), /already exists/);
+  plans.start("Same name", [{ type: "image", data: "abc", mimeType: "image/png" }]);
   assert.ok(Array.isArray(sent[1].content));
+  const other = await draft("offline-export", "# Another draft");
+  assert.notEqual(first.planId, other.planId);
+  assert.notEqual(first.path, other.path);
   assert.equal(plans.read(session, first.planId), "# Draft");
+  assert.equal(plans.read(session, other.planId), "# Another draft");
+  rmSync(other.path);
+  await assert.rejects(execute("call", { planId: other.planId }, undefined, undefined, ctx), /Write the brief/);
   const { details } = await request();
   for (const toolCallId of ["change", "approve"]) {
     branch.push({ type: "message", message: { role: "toolResult", toolName: APPROVAL_TOOL, toolCallId, details } });
@@ -94,18 +108,29 @@ test("plans stay on their branch and approval refers to the requested document",
   }
   plans.deactivate();
   await assert.rejects(request(), /unavailable/);
+  await assert.rejects(draft(), /unavailable/);
+  assert.deepEqual(tools, ["read"]);
   plans.activate();
   assert.throws(() => plans.read(session, "unknown"), /unavailable/);
-  symlinkSync(first.path, sent[1].details.path);
-  assert.throws(() => plans.read(session, sent[1].details.planId), /Cannot display/);
+  symlinkSync(first.path, other.path);
+  assert.throws(() => plans.read(session, other.planId), /Cannot display/);
+  const legacy = join(dir, "plans", "2026-01-01-topic-old.md");
+  writeFileSync(legacy, "# Restored");
+  branch.push({
+    type: "custom_message",
+    customType: PLAN_TYPE,
+    details: { topic: "topic", planId: "old", path: legacy },
+  });
+  assert.equal(plans.read(session, "old"), "# Restored");
   dir = join(cwd, "sessions");
-  plans.start(session, "Temporary", []);
-  const second = sent[sent.length - 1].details;
+  plans.start("Temporary", []);
+  const second = await draft();
+  dir = join(root, "sessions");
   const temporary = dirname(second.path);
   assert.ok(!temporary.startsWith(cwd));
   t.after(() => rmSync(temporary, { recursive: true, force: true }));
   plans.close();
-  assert.equal(plans.read(session, second.planId), null);
+  assert.equal(plans.read(session, second.planId), "# Draft");
   await request();
   const changed = new Promise<void>((resolve, reject) => {
     const timeout = setTimeout(() => reject(new Error("No update for displayed brief")), 3000);
@@ -117,6 +142,9 @@ test("plans stay on their branch and approval refers to the requested document",
   writeFileSync(second.path, "# Updated");
   await changed;
   assert.equal(plans.read(session, second.planId), "# Updated");
-  first.path = join(dirname(first.path), "wrong.md");
+  const original = first.path;
+  first.path = join(cwd, "2026-01-01-in-project.md");
+  assert.throws(() => plans.read(session, first.planId), /Invalid/);
+  first.path = join(dirname(original), "wrong.md");
   assert.throws(() => plans.read(session, first.planId), /Invalid/);
 });

@@ -132,7 +132,7 @@ export function ChatItemView({
           }
         >
           <span className="rounded-md bg-muted px-2 py-1 text-xs font-semibold">Plan</span>
-          <span className="min-w-0 flex-1 truncate">{plan.topic}</span>
+          <span className="min-w-0 flex-1 truncate">{plan.title}</span>
           <span aria-hidden>↗</span>
         </button>
       );

@@ -24,6 +24,7 @@ Then("I can read the export brief and its diagram outside my project", async ({ 
   await expect(panel(page).getByRole("heading", { name: "Offline export" })).toBeVisible();
   await expect(panel(page).getByRole("img", { name: "Mermaid chart" })).toBeVisible();
   first = await copyPath(page);
+  expect(first).toMatch(/\d{4}-\d{2}-\d{2}-offline-export\.md$/);
   expect(readFileSync(first, "utf8")).toContain("Export selected files.");
   expect(execFileSync("git", ["status", "--porcelain"], { cwd: world.harness?.workspaceDir, encoding: "utf8" })).toBe(
     "",
@@ -80,7 +81,9 @@ When("I start another plan with the same title", async ({ page }) => {
   await expect(page.getByText("Ready for review.", { exact: true })).toHaveCount(2);
 });
 Then("I can reopen the first document", async ({ page }) => {
-  expect(await copyPath(page)).not.toBe(first);
+  const next = await copyPath(page);
+  expect(next).not.toBe(first);
+  expect(next).toMatch(/offline-export-[a-f0-9]{8}\.md$/);
   await page.getByRole("button", { name: "Plan Offline export" }).first().click();
   expect(await copyPath(page)).toBe(first);
 });

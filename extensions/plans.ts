@@ -8,19 +8,19 @@ import {
   readFileSync,
   realpathSync,
   watch,
+  writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, relative, sep } from "node:path";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
-import { APPROVAL_TOOL, APPROVE, PLAN_TYPE, type Plan, readPlan } from "./question-protocol.ts";
+import { APPROVAL_TOOL, APPROVE, CREATE_PLAN_TOOL, PLAN_TYPE, type Plan, planFromEntry } from "./question-protocol.ts";
 
 type Session = ExtensionContext["sessionManager"];
 
 function findPlan(session: Session, id: unknown) {
   for (const entry of session.getBranch()) {
-    if (entry.type !== "custom_message" || entry.customType !== PLAN_TYPE) continue;
-    const plan = readPlan(entry.details);
+    const plan = planFromEntry(entry);
     if (plan && plan.planId === id) return plan;
   }
   throw new Error("Plan unavailable on this branch.");
@@ -41,6 +41,34 @@ function directory(session: Session) {
   return realpathSync(mkdtempSync(join(tmpdir(), "pi-web-ui-plans-")));
 }
 
+const slugPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const maxBytes = 2_000_000;
+
+function createBrief(session: Session, title: string, slug: string, content: string): Plan {
+  if (!title.trim() || !content.trim() || Buffer.byteLength(content) > maxBytes)
+    throw new Error("Provide a title and a non-empty Markdown brief up to 2 MB.");
+  if (slug.length > 72 || !slugPattern.test(slug))
+    throw new Error("Use a short lowercase kebab-case slug, e.g. offline-export.");
+  for (const entry of session.getBranch().reverse()) {
+    if (planFromEntry(entry)) throw new Error("A brief already exists. Edit that file instead.");
+    if (entry.type === "custom_message" && entry.customType === PLAN_TYPE) {
+      const dir = directory(session);
+      const stem = `${new Date().toISOString().slice(0, 10)}-${slug}`;
+      const planId = randomUUID();
+      let path = join(dir, `${stem}.md`);
+      try {
+        writeFileSync(path, content, { flag: "wx", mode: 0o600 });
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+        path = join(dir, `${stem}-${planId.slice(0, 8)}.md`);
+        writeFileSync(path, content, { flag: "wx", mode: 0o600 });
+      }
+      return { planId, title: title.trim(), path };
+    }
+  }
+  throw new Error("Start a plan with /plan before creating a brief.");
+}
+
 export function createPlans(pi: ExtensionAPI, changed: () => void) {
   const watchers = new Map<string, FSWatcher>();
   let enabled = false;
@@ -58,37 +86,34 @@ export function createPlans(pi: ExtensionAPI, changed: () => void) {
     watchers.set(dir, watcher);
   }
   function read(session: Session, id: unknown) {
-    return loadBrief(findPlan(session, id), observe);
+    return loadBrief(session, findPlan(session, id), observe);
   }
-  function loadBrief(plan: Plan, onDirectory?: (dir: string) => void) {
+  function loadBrief(session: Session, plan: Plan, onDirectory?: (dir: string) => void) {
     const dir = dirname(plan.path);
-    if (realpathSync(dir) !== dir || !basename(plan.path).endsWith(`-${plan.planId}.md`))
+    const name = basename(plan.path);
+    const root = session.getSessionDir();
+    const allowedDir =
+      (root && existsSync(root) && dir === join(realpathSync(root), "plans")) ||
+      (dirname(dir) === realpathSync(tmpdir()) && /^pi-web-ui-plans-[a-zA-Z0-9]{6}$/.test(basename(dir)));
+    if (
+      !allowedDir ||
+      realpathSync(dir) !== dir ||
+      (!name.endsWith(`-${plan.planId}.md`) && !/^\d{4}-\d{2}-\d{2}-[a-z0-9]+(?:-[a-z0-9]+)*\.md$/.test(name))
+    )
       throw new Error("Invalid plan path.");
     onDirectory?.(dir);
     if (!existsSync(plan.path)) return null;
     const stat = lstatSync(plan.path);
-    if (!stat.isFile() || stat.size > 2_000_000) throw new Error("Cannot display this plan.");
+    if (!stat.isFile() || stat.size > maxBytes) throw new Error("Cannot display this plan.");
     return readFileSync(plan.path, "utf8");
   }
-  function start(
-    session: Session,
-    topic: string,
-    images: { type: "image"; data: string; mimeType: string }[],
-    planContext?: string,
-  ) {
-    const planId = randomUUID();
-    const slug = topic
-      .normalize("NFC")
-      .toLowerCase()
-      .replace(/[^\p{L}\p{N}]+/gu, "-")
-      .slice(0, 56);
-    const path = join(directory(session), `${new Date().toISOString().slice(0, 10)}-${slug}-${planId}.md`);
+  function start(topic: string, images: { type: "image"; data: string; mimeType: string }[], planContext?: string) {
     const instructions = readFileSync(new URL("./PLAN.md", import.meta.url), "utf8");
-    const text = `${instructions}\nplanId: ${planId}\nBrief path: ${path}\nTopic: ${topic}${planContext ? `\n\n${planContext}` : ""}`;
+    const text = `${instructions}\nTopic: ${topic}${planContext ? `\n\n${planContext}` : ""}`;
     pi.sendMessage(
       {
         customType: PLAN_TYPE,
-        details: { planId, topic, path } satisfies Plan,
+        details: { topic, planContext },
         display: false,
         content: images.length ? [{ type: "text", text }, ...images] : text,
       },
@@ -97,6 +122,26 @@ export function createPlans(pi: ExtensionAPI, changed: () => void) {
   }
   let registered = false;
   function register() {
+    pi.registerTool({
+      name: CREATE_PLAN_TOOL,
+      label: "Create plan brief",
+      executionMode: "sequential",
+      description:
+        "Create the first Markdown brief for the current /plan. Choose a concise title in the user's language and a short descriptive English kebab-case slug. Returns the planId and absolute path for future edits and approval.",
+      parameters: Type.Object({
+        title: Type.String({ minLength: 1 }),
+        slug: Type.String({ pattern: slugPattern.source, maxLength: 72 }),
+        content: Type.String({ minLength: 1 }),
+      }),
+      async execute(_id, { title, slug, content }, _signal, _update, ctx) {
+        if (!enabled) throw new Error("Web UI is unavailable.");
+        const plan = createBrief(ctx.sessionManager, title, slug, content);
+        return {
+          content: [{ type: "text", text: `Created ${plan.title}\nplanId: ${plan.planId}\nBrief path: ${plan.path}` }],
+          details: plan,
+        };
+      },
+    });
     pi.registerTool({
       name: APPROVAL_TOOL,
       label: "Request plan approval",
@@ -108,13 +153,13 @@ export function createPlans(pi: ExtensionAPI, changed: () => void) {
         if (!enabled) throw new Error("Web UI is unavailable.");
         const session = ctx.sessionManager;
         const plan = findPlan(session, planId);
-        if (!loadBrief(plan)?.trim()) throw new Error("Write the brief before requesting approval.");
+        if (!loadBrief(session, plan)?.trim()) throw new Error("Write the brief before requesting approval.");
         return {
-          content: [{ type: "text", text: `Approval requested for ${plan.topic}. Await the user's decision.` }],
+          content: [{ type: "text", text: `Approval requested for ${plan.title}. Await the user's decision.` }],
           details: {
             sessionId: session.getSessionId(),
             plan,
-            questions: [{ approval: true, question: `Implement “${plan.topic}”?`, options: [APPROVE] }],
+            questions: [{ approval: true, question: `Implement “${plan.title}”?`, options: [APPROVE] }],
           },
         };
       },
@@ -125,13 +170,14 @@ export function createPlans(pi: ExtensionAPI, changed: () => void) {
     enabled = true;
     if (!registered) register();
     const tools = pi.getActiveTools();
-    if (!tools.includes(APPROVAL_TOOL)) pi.setActiveTools([...tools, APPROVAL_TOOL]);
+    const missing = [CREATE_PLAN_TOOL, APPROVAL_TOOL].filter((name) => !tools.includes(name));
+    if (missing.length) pi.setActiveTools([...tools, ...missing]);
   }
   function deactivate() {
     close();
     if (!enabled) return;
     enabled = false;
-    pi.setActiveTools(pi.getActiveTools().filter((name) => name !== APPROVAL_TOOL));
+    pi.setActiveTools(pi.getActiveTools().filter((name) => name !== APPROVAL_TOOL && name !== CREATE_PLAN_TOOL));
   }
   return { activate, deactivate, start, read, close };
 }

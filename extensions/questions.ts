@@ -113,7 +113,7 @@ export function createQuestions(pi: ExtensionAPI) {
       if (plan && !approve && params.action !== "request_changes") throw new Error("Choose a plan action.");
       if (plan && approve) answer.answer = APPROVE;
       const content = plan
-        ? `Plan: ${plan.topic}\nBrief path: ${plan.path}\n${approve ? "Approved. Implement this plan now." : `Changes requested. Continue planning. Feedback: ${answer.answer}`}`
+        ? `Plan: ${plan.title}\nBrief path: ${plan.path}\n${approve ? "Approved. Implement this plan now." : `Changes requested. Continue planning. Feedback: ${answer.answer}`}`
         : `Question: ${q.question}\nAnswer: ${answer.answer}`;
       pending.add(key);
       try {
