@@ -69,7 +69,7 @@ export default function PlanPanel({ tab, onQuote }: { tab: PlanTab; onQuote: (qu
         {error ? (
           <p role="alert">{error}</p>
         ) : markdown ? (
-          <div ref={ref} data-quote-source={`Plan: ${plan.topic} (${plan.path})`}>
+          <div ref={ref} data-quote-source={`Plan: ${plan.title} (${plan.path})`}>
             <MessageResponse key={markdown} mode="static">
               {markdown}
             </MessageResponse>

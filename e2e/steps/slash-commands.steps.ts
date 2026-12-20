@@ -64,7 +64,7 @@ When("I attach the scope to a new plan", async ({ page }) => {
   await page.getByRole("button", { name: "Submit", exact: true }).click();
 });
 Then("the new plan has its own title and Pi receives the selected scope", async ({ page }) => {
-  await expect(page.getByRole("button", { name: "Plan Select a destination", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Plan Export destination", exact: true })).toBeVisible();
   await expect(page.getByRole("log")).toContainText("Include the destination.");
   await expect(page.getByRole("log")).toContainText("Export selected files.");
 });

@@ -10,19 +10,21 @@ export function lastPrompt({ messages }: TranscriptContext) {
         .join("") ?? "");
 }
 export function draft(ctx: TranscriptContext) {
-  const path = lastPrompt(ctx).match(/^Brief path: (.+)$/m)?.[1];
+  const destination = lastPrompt(ctx).includes("Topic: Select a destination");
   return fauxAssistantMessage(
-    fauxToolCall("write", {
-      path,
-      content:
-        "# Offline export\n\n## Scope\n\nExport selected files.\n\n```mermaid\nflowchart LR\nA[Select] --> B[Export]\n```\n",
+    fauxToolCall("create_plan_brief", {
+      title: destination ? "Export destination" : "Offline export",
+      slug: destination ? "export-destination" : "offline-export",
+      content: destination
+        ? "# Export destination\n\nChoose a directory."
+        : "# Offline export\n\n## Scope\n\nExport selected files.\n\n```mermaid\nflowchart LR\nA[Select] --> B[Export]\n```\n",
     }),
     { stopReason: "toolUse" },
   );
 }
 export function approval(ctx: TranscriptContext) {
   const message = ctx.messages
-    .filter((m) => m.role === "user")
+    .filter((m) => m.role === "toolResult" && m.toolName === "create_plan_brief")
     .map((m) => JSON.stringify(m.content))
     .reverse()
     .find((t) => t.includes("planId: "));
@@ -35,5 +37,7 @@ export default [
   draft,
   ask(scope),
   fauxAssistantMessage("I checked the export directory."),
-  (ctx: TranscriptContext) => fauxAssistantMessage(lastPrompt(ctx)),
+  (ctx: TranscriptContext) =>
+    lastPrompt(ctx).includes("Topic: Select a destination") ? draft(ctx) : fauxAssistantMessage(lastPrompt(ctx)),
+  (ctx: TranscriptContext) => fauxAssistantMessage(lastPrompt(ctx).split("Topic: ").at(-1) ?? ""),
 ];

@@ -1,5 +1,5 @@
 import { collectDilViewStates } from "../../../../extensions/dil-view-state.ts";
-import { ANSWER_TYPE, PLAN_TYPE, readAnswer, readPlan } from "../../../../extensions/question-protocol.ts";
+import { ANSWER_TYPE, PLAN_TYPE, planFromEntry, readAnswer } from "../../../../extensions/question-protocol.ts";
 import { MAX_IMAGE_DIM, VALID_IMAGE_MIME_TYPES } from "./constants";
 import type { ChatItem, PiMessage, PromptImage, SessionEntry, SessionTreeNode, Usage, UsageTotals } from "./types";
 
@@ -21,6 +21,7 @@ export function syncToItems(
     }
   }
   const tools = new Map<string, ChatItem & { kind: "tool" }>();
+  const planCalls = new Set<string>();
   const viewStates = collectDilViewStates(entries);
 
   for (const entry of entries) {
@@ -35,9 +36,27 @@ export function syncToItems(
       });
       continue;
     }
+    const plan = planFromEntry(entry);
+    if (plan) {
+      if (entry.message?.toolCallId) planCalls.add(entry.message.toolCallId);
+      items.push({ kind: "system", id: plan.planId, entryId: entry.id, text: plan.title, plan });
+      continue;
+    }
     if (entry.type === "custom_message" && entry.customType === PLAN_TYPE) {
-      const plan = readPlan(entry.details);
-      if (plan) items.push({ kind: "system", id: plan.planId, entryId: entry.id, text: plan.topic, plan });
+      const request = entry.details as { topic?: unknown; planContext?: unknown } | undefined;
+      if (typeof request?.topic === "string") {
+        const text = [`/plan ${request.topic}`, typeof request.planContext === "string" ? request.planContext : null]
+          .filter(Boolean)
+          .join("\n\n");
+        items.push({
+          kind: "message",
+          id: entry.id ?? nextId("plan"),
+          role: "user",
+          text,
+          images: extractImages(entry.content),
+        });
+      }
+      continue;
     }
     if (entry.type === "custom_message" && entry.customType === ANSWER_TYPE) {
       const a = readAnswer(entry.details);
@@ -127,7 +146,7 @@ export function syncToItems(
     }
   }
 
-  return items;
+  return planCalls.size ? items.filter((item) => item.kind !== "tool" || !planCalls.has(item.id)) : items;
 }
 
 export function extractText(content: PiMessage["content"]): string {

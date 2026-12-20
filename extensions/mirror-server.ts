@@ -683,7 +683,6 @@ export default function (pi: ExtensionAPI) {
             }
             if (plan)
               plans.start(
-                ctx.sessionManager,
                 plan[1].trim(),
                 content.filter((block) => block.type === "image"),
                 typeof params.planContext === "string" ? params.planContext : undefined,

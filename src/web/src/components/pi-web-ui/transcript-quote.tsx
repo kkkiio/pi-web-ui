@@ -44,6 +44,7 @@ export function AddToChatButton({ disabled, onClick }: { disabled?: boolean; onC
   return (
     <Button
       aria-label="Add to Chat"
+      variant={onClick ? "ghost" : "default"}
       title="Add to Chat"
       disabled={disabled}
       type={onClick ? "button" : "submit"}
