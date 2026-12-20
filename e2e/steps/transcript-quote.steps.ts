@@ -245,3 +245,25 @@ After(async () => {
   await harness?.stop();
   harness = null;
 });
+
+When("I attach a note to an assistant sentence", async ({ page }) => {
+  await selectText(page.getByText("The retry policy must preserve the original request.", { exact: true }), partial);
+  await page.getByRole("button", { name: "Add note" }).click();
+  const dialog = page.getByRole("dialog", { name: "Add note" });
+  await expect(dialog).toContainText(partial);
+  await dialog.getByRole("textbox", { name: "Note" }).fill("Include the headers.");
+  await dialog.getByRole("button", { name: "Add to Chat" }).click();
+  await expect(page.getByRole("group", { name: "Quoted selections" })).toContainText("Include the headers.");
+});
+When("I edit the note on its card", async ({ page }) => {
+  await page.getByRole("button", { name: "Edit comment on Assistant" }).click();
+  await page.getByRole("textbox", { name: "Comment on Assistant" }).fill("Keep the original headers.");
+  await page.getByRole("button", { name: "Done editing comment" }).click();
+  await expect(page.getByRole("textbox", { name: "Message Pi" })).toHaveValue(feedback);
+});
+Then("Pi receives the selection, revised note and separate message", async ({ page }) => {
+  await expect(page.getByText("Hello, Pi Web UI received your message.", { exact: true })).toBeVisible();
+  expect(persistedPrompt()).toBe(
+    `Quoted from Assistant:\n> ${partial}\n\nComment: Keep the original headers.\n\n${feedback}`,
+  );
+});

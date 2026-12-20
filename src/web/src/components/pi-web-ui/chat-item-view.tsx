@@ -1,7 +1,7 @@
 import type { DilViewState } from "@kkkiio/dil-core";
 import { DilHostContext, DilRenderer } from "@kkkiio/dil-react";
 import type { DilHost } from "@kkkiio/dil-runtime";
-import { ChevronRightIcon, CopyIcon, EllipsisIcon, QuoteIcon } from "lucide-react";
+import { ChevronRightIcon, CopyIcon, EllipsisIcon, MessageSquarePlusIcon } from "lucide-react";
 import { nanoid } from "nanoid";
 import { useEffect, useMemo, useRef } from "react";
 import { Message, MessageContent, MessageResponse } from "@/components/ai-elements/message";
@@ -223,14 +223,21 @@ export function ChatItemView({
               <EllipsisIcon />
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="min-w-44 rounded-lg">
-            <DropdownMenuItem onSelect={() => onQuote({ id: nanoid(), source: "Assistant", text: item.text })}>
-              <QuoteIcon />
-              Add to Chat
+          <DropdownMenuContent align="end" className="flex min-w-0 items-center gap-1 rounded-lg">
+            <DropdownMenuItem
+              aria-label="Add to Chat"
+              title="Add to Chat"
+              className="w-fit"
+              onSelect={() => onQuote({ id: nanoid(), source: "Assistant", text: item.text })}
+            >
+              <MessageSquarePlusIcon />
             </DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => void onCopy(item.text)}>
+            <DropdownMenuItem
+              title="Copy as Markdown"
+              aria-label="Copy as Markdown"
+              onSelect={() => void onCopy(item.text)}
+            >
               <CopyIcon />
-              Copy as Markdown
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

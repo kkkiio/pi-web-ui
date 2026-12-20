@@ -686,6 +686,7 @@ export default function (pi: ExtensionAPI) {
                 ctx.sessionManager,
                 plan[1].trim(),
                 content.filter((block) => block.type === "image"),
+                typeof params.planContext === "string" ? params.planContext : undefined,
               );
             else pi.sendUserMessage(content.some((block) => block.type === "image") ? content : message);
           } else {

@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { usePiWebUiStore } from "../../core/store";
 import type { PlanTab } from "../../core/types";
-import { type TranscriptQuote, TranscriptQuoteAction } from "./transcript-quote";
+import { AddToChatButton, type TranscriptQuote, TranscriptQuoteAction } from "./transcript-quote";
 
 export default function PlanPanel({ tab, onQuote }: { tab: PlanTab; onQuote: (quote: TranscriptQuote) => void }) {
   const { plan } = tab;
@@ -101,7 +101,7 @@ export default function PlanPanel({ tab, onQuote }: { tab: PlanTab; onQuote: (qu
             <Button type="button" variant="ghost" onClick={() => setDraft(undefined)}>
               Cancel
             </Button>
-            <Button type="submit">Add to Chat</Button>
+            <AddToChatButton />
           </div>
         </form>
       )}

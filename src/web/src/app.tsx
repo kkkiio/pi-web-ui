@@ -1,10 +1,13 @@
 import {
   ArchiveIcon,
   BarChart3Icon,
+  BotIcon,
   DownloadIcon,
+  GitCompareIcon,
   LoaderCircleIcon,
   PanelLeftCloseIcon,
   PanelLeftOpenIcon,
+  SettingsIcon,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { StickToBottomContext } from "use-stick-to-bottom";
@@ -179,7 +182,8 @@ export function App() {
   const conversation = useRef<StickToBottomContext>(null);
   const submitMessage = useCallback(
     async ({ text, files }: { text: string; files?: unknown[] }) => {
-      const trimmed = formatQuotedPrompt(text, quotes);
+      const planning = advancedFeatures && text.startsWith("/plan ");
+      const trimmed = planning ? text.trim() : formatQuotedPrompt(text, quotes);
       const images = await processPromptFiles(files);
       if (!trimmed && images.length === 0) return;
       if (usePiWebUiStore.getState().loadingTreeEntryId) throw new Error("Wait for the current operation to finish");
@@ -187,12 +191,13 @@ export function App() {
       void conversation.current?.scrollToBottom();
       await sendPrompt({
         message: trimmed || "(see attached image)",
+        planContext: planning && quotes.length ? formatQuotedPrompt("", quotes) : undefined,
         images: images.length ? images : undefined,
       });
       setDraftText((current) => (current === text ? "" : current));
       setQuotes((current) => current.filter((quote) => !quotes.some((sent) => sent.id === quote.id)));
     },
-    [sendPrompt, quotes],
+    [sendPrompt, quotes, advancedFeatures],
   );
 
   const openModelPicker = useCallback(async () => {
@@ -291,7 +296,9 @@ export function App() {
         setCommandOpen(true);
       } else if (event.key === "/") {
         event.preventDefault();
-        document.querySelector<HTMLTextAreaElement>('textarea[name="message"]')?.focus();
+        const input = document.querySelector<HTMLTextAreaElement>('textarea[name="message"]');
+        input?.focus();
+        if (input && !input.disabled) setDraftText((text) => text || "/");
       } else if (event.key === "Escape") {
         if (commandOpen) setCommandOpen(false);
         else if (modelOpen) setModelOpen(false);
@@ -318,25 +325,32 @@ export function App() {
   const rightPanelOpen = rightPanelVisible && rightPanelTabs.length > 0;
 
   const commandActions = [
+    { name: "model", label: "Model", desc: "Choose a model", icon: BotIcon, action: openModelPicker },
+    { name: "diff", label: "Git Diff", desc: "Review workspace changes", icon: GitCompareIcon, action: openGitDiff },
+    { name: "settings", label: "Settings", desc: "Open settings", icon: SettingsIcon, action: openSettings },
     {
+      name: "compact",
       label: "Compact",
       desc: "Compact context to save tokens",
       icon: ArchiveIcon,
       action: compactContext,
     },
     {
+      name: "export",
       label: "Export HTML",
       desc: "Export current session as HTML",
       icon: DownloadIcon,
       action: exportHtml,
     },
     {
+      name: "stats",
       label: "Session Stats",
       desc: "Show message and tool call counts",
       icon: BarChart3Icon,
       action: showSessionStats,
     },
     {
+      name: "expand",
       label: "Expand All Tools",
       desc: "Open every tool card",
       icon: PanelLeftOpenIcon,
@@ -346,6 +360,7 @@ export function App() {
       },
     },
     {
+      name: "collapse",
       label: "Collapse All Tools",
       desc: "Close every tool card",
       icon: PanelLeftCloseIcon,
@@ -475,6 +490,8 @@ export function App() {
             )}
 
             <ChatInput
+              commands={commandActions}
+              planEnabled={advancedFeatures}
               connection={connection}
               quotes={quotes}
               onEditQuote={(id, comment) =>

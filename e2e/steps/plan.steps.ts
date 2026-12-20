@@ -41,6 +41,7 @@ When("I comment on the new scope and send it to Pi", async ({ page }) => {
   await page.getByRole("button", { name: "Comment", exact: true }).click();
   await page.getByRole("textbox", { name: "Plan comment" }).fill("Also include edits.");
   await page.getByRole("button", { name: "Add to Chat", exact: true }).click();
+  await expect(page.getByRole("group", { name: "Quoted selections" })).toContainText("Plan · Offline export · Scope");
   await page.getByRole("textbox", { name: "Message Pi" }).fill("Please revise.");
   await page.getByRole("button", { name: "Submit", exact: true }).click();
 });

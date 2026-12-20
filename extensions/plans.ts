@@ -70,7 +70,12 @@ export function createPlans(pi: ExtensionAPI, changed: () => void) {
     if (!stat.isFile() || stat.size > 2_000_000) throw new Error("Cannot display this plan.");
     return readFileSync(plan.path, "utf8");
   }
-  function start(session: Session, topic: string, images: { type: "image"; data: string; mimeType: string }[]) {
+  function start(
+    session: Session,
+    topic: string,
+    images: { type: "image"; data: string; mimeType: string }[],
+    planContext?: string,
+  ) {
     const planId = randomUUID();
     const slug = topic
       .normalize("NFC")
@@ -79,7 +84,7 @@ export function createPlans(pi: ExtensionAPI, changed: () => void) {
       .slice(0, 56);
     const path = join(directory(session), `${new Date().toISOString().slice(0, 10)}-${slug}-${planId}.md`);
     const instructions = readFileSync(new URL("./PLAN.md", import.meta.url), "utf8");
-    const text = `${instructions}\nplanId: ${planId}\nBrief path: ${path}\nTopic: ${topic}`;
+    const text = `${instructions}\nplanId: ${planId}\nBrief path: ${path}\nTopic: ${topic}${planContext ? `\n\n${planContext}` : ""}`;
     pi.sendMessage(
       {
         customType: PLAN_TYPE,

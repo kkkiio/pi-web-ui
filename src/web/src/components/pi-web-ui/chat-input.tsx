@@ -1,3 +1,4 @@
+import { ListChecksIcon, XIcon } from "lucide-react";
 import {
   PromptInput,
   PromptInputBody,
@@ -6,12 +7,15 @@ import {
   PromptInputTextarea,
   PromptInputTools,
 } from "@/components/ai-elements/prompt-input";
-import type { ChatSubmitStatus, ConnectionState } from "../../core/types";
+import type { ChatSubmitStatus, CommandAction, ConnectionState } from "../../core/types";
 import { ComposerStats } from "./composer-stats";
 import { PromptAttachmentButton, PromptAttachmentPreview } from "./prompt-attachments";
+import { useSlashCommands } from "./slash-commands";
 import { type TranscriptQuote, TranscriptQuotePreview } from "./transcript-quote";
 
 type ChatInputProps = {
+  commands: CommandAction[];
+  planEnabled: boolean;
   connection: ConnectionState;
   quotes: TranscriptQuote[];
   onEditQuote: (id: string, comment: string) => void;
@@ -26,6 +30,8 @@ type ChatInputProps = {
 };
 
 export function ChatInput({
+  commands,
+  planEnabled,
   connection,
   quotes,
   onEditQuote,
@@ -38,6 +44,10 @@ export function ChatInput({
   onAbort,
   onValueChange,
 }: ChatInputProps) {
+  const busy = chatStatus === "submitted" || chatStatus === "streaming";
+  const canSubmit = !disabled && connection === "connected" && !busy;
+
+  const slash = useSlashCommands(value, onValueChange, commands, planEnabled, canSubmit);
   if (viewingHistory) {
     return (
       <footer className="shrink-0 bg-background/95 px-4 py-3">
@@ -46,20 +56,18 @@ export function ChatInput({
     );
   }
 
-  const busy = chatStatus === "submitted" || chatStatus === "streaming";
-  const canSubmit = !disabled && connection === "connected" && !busy;
-
   return (
     <footer className="shrink-0 bg-background/95 px-4 py-3">
-      <div className="mx-auto w-full max-w-3xl">
+      <div className="relative mx-auto w-full max-w-3xl">
+        {slash.menu}
         <PromptInput
           accept="image/*"
           className="rounded-2xl border bg-card shadow-sm"
           globalDrop={!disabled}
           multiple
-          onSubmit={onSubmit}
+          onSubmit={({ text, files }) => onSubmit({ text: slash.planning ? `/plan ${text}` : text, files })}
           onSubmitCapture={(event) => {
-            if (!canSubmit) {
+            if (!canSubmit || slash.handleSubmit()) {
               event.preventDefault();
               event.stopPropagation();
             }
@@ -67,17 +75,30 @@ export function ChatInput({
         >
           <TranscriptQuotePreview quotes={quotes} onEdit={onEditQuote} onRemove={onRemoveQuote} />
           <PromptAttachmentPreview />
+          {slash.planning && (
+            <button
+              type="button"
+              aria-label="Remove Plan command"
+              title="Remove Plan command"
+              onClick={slash.removePlan}
+              className="ml-3 mt-3 inline-flex items-center gap-1.5 self-start rounded-lg bg-primary/10 px-2 py-1 text-xs font-medium text-primary hover:bg-primary/15"
+            >
+              <ListChecksIcon className="size-3.5" />
+              Plan
+              <XIcon className="size-3 opacity-70" />
+            </button>
+          )}
           <PromptInputBody>
             <PromptInputTextarea
               aria-label="Message Pi"
               disabled={disabled}
               className="min-h-20 resize-none"
-              onChange={(event) => onValueChange(event.currentTarget.value)}
+              {...slash.inputProps}
               onKeyDown={(event) => {
+                slash.handleKey(event);
                 if (!canSubmit && event.key === "Enter" && !event.shiftKey) event.preventDefault();
               }}
-              placeholder=""
-              value={value}
+              placeholder={slash.planning ? "What would you like to plan?" : ""}
             />
           </PromptInputBody>
           <PromptInputFooter>
@@ -86,7 +107,10 @@ export function ChatInput({
             </PromptInputTools>
             <PromptInputSubmit
               className="rounded-full"
-              disabled={disabled || connection !== "connected"}
+              disabled={disabled || connection !== "connected" || (!busy && slash.planning && !slash.text.trim())}
+              onMouseDown={(event) => {
+                if (slash.menu && !busy) event.preventDefault();
+              }}
               onStop={onAbort}
               status={chatStatus}
             />

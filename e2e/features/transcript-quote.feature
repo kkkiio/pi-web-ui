@@ -37,3 +37,10 @@ Feature: Quote transcript selections
     Then the quote and composer controls fit the viewport
     When I send only the quote
     Then Pi receives the quote without feedback
+
+  Scenario: Annotate a selection before sending feedback
+    When I attach a note to an assistant sentence
+    Then the draft is preserved and focused
+    When I edit the note on its card
+    And I submit the quoted feedback
+    Then Pi receives the selection, revised note and separate message

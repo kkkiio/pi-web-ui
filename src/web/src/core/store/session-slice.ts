@@ -214,6 +214,7 @@ export const createSessionSlice: StoreSlice<SessionSlice> = (set, get) => ({
     try {
       await get().send("prompt", {
         message: command.message,
+        planContext: command.planContext,
         ...(command.images?.length && { images: command.images }),
       });
     } catch (error) {
