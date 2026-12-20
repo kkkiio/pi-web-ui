@@ -1,26 +1,31 @@
-import { CheckIcon, PencilIcon, QuoteIcon, XIcon } from "lucide-react";
+import { CheckIcon, MessageSquarePlusIcon, NotebookPenIcon, PencilIcon, QuoteIcon, XIcon } from "lucide-react";
 import { nanoid } from "nanoid";
 import type { RefObject } from "react";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 
-export type TranscriptQuote = { id: string; source: string; text: string; comment?: string };
+export type TranscriptQuote = { id: string; source: string; preview?: string; text: string; comment?: string };
+
+function quoteField(tag: "source" | "text" | "note", value: string) {
+  const content = value.replace(/^[ \t]*<\/?(?:quote|source|text|note)>[ \t]*$/gm, (line) => line.replace("<", "\\<"));
+  const gap = content.includes("\n") ? "\n" : "";
+  return `<${tag}>${gap}${content}${gap}</${tag}>`;
+}
 
 export function formatQuotedPrompt(text: string, quotes: TranscriptQuote[]) {
-  return [
-    ...quotes.map(
-      (quote) =>
-        `Quoted from ${quote.source}:\n${quote.text
-          .split("\n")
-          .map((line) => `> ${line}`)
-          .join("\n")}${quote.comment?.trim() ? `\n\nComment: ${quote.comment.trim()}` : ""}`,
-    ),
-    text.trim(),
-  ]
-    .filter(Boolean)
-    .join("\n\n");
+  const attachments = quotes.map(({ source, text, comment }) =>
+    [
+      "<quote>",
+      quoteField("source", source),
+      quoteField("text", text),
+      ...(comment?.trim() ? [quoteField("note", comment.trim())] : []),
+      "</quote>",
+    ].join("\n"),
+  );
+  return [...attachments, text.trim()].filter(Boolean).join("\n\n");
 }
 
 function quoteSource(node: Node | null) {
@@ -35,6 +40,21 @@ function quoteSource(node: Node | null) {
   return null;
 }
 
+export function AddToChatButton({ disabled, onClick }: { disabled?: boolean; onClick?: () => void }) {
+  return (
+    <Button
+      aria-label="Add to Chat"
+      title="Add to Chat"
+      disabled={disabled}
+      type={onClick ? "button" : "submit"}
+      size="icon-sm"
+      onClick={onClick}
+    >
+      <MessageSquarePlusIcon />
+    </Button>
+  );
+}
+
 export function TranscriptQuoteAction({
   transcriptRef,
   label = "Add to Chat",
@@ -46,21 +66,24 @@ export function TranscriptQuoteAction({
   disabled: boolean;
   onQuote: (quote: TranscriptQuote) => void;
 }) {
-  const [selection, setSelection] = useState<{ text: string; source: string; left: number; top: number } | null>(null);
+  const [note, setNote] = useState<TranscriptQuote>();
+  const [selection, setSelection] = useState<{ quote: TranscriptQuote; left: number; top: number } | null>(null);
 
   useEffect(() => {
-    if (disabled) {
+    if (disabled || note) {
       setSelection(null);
       return;
     }
     const update = () => {
       const selected = window.getSelection();
-      const start = quoteSource(selected?.anchorNode ?? null);
-      const end = quoteSource(selected?.focusNode ?? null);
+      const range = selected?.rangeCount ? selected.getRangeAt(0) : null;
+      const start = quoteSource(range?.startContainer ?? null);
+      let end = quoteSource(range?.endContainer ?? null);
+      if (range && start && !end && start.textContent?.includes(range.toString().trim())) end = start;
       if (
         !selected ||
         selected.isCollapsed ||
-        !selected.rangeCount ||
+        !range ||
         !selected.toString().trim() ||
         !start ||
         !end ||
@@ -70,25 +93,34 @@ export function TranscriptQuoteAction({
         setSelection(null);
         return;
       }
-      const rect = selected.getRangeAt(0).getBoundingClientRect();
+      const rect = range.getBoundingClientRect();
       if (!rect.width || !rect.height) {
         setSelection(null);
         return;
       }
-      const range = selected.getRangeAt(0);
+      const point = range.cloneRange();
+      point.collapse(true);
       const section =
         label === "Comment"
           ? Array.from(start.querySelectorAll("h1,h2,h3,h4,h5,h6"))
-              .filter((h) => range.comparePoint(h, 0) <= 0)
+              .filter((h) => point.comparePoint(h, 0) <= 0)
               .at(-1)?.textContent
           : null;
+      const title = start.querySelector("h1")?.textContent;
       setSelection({
-        text: selected.toString(),
-        source:
-          start === end
-            ? [start.dataset.quoteSource || "Transcript", section].filter(Boolean).join(" · ")
-            : "Transcript",
-        left: Math.max(8, Math.min(rect.left, window.innerWidth - 200)),
+        quote: {
+          id: nanoid(),
+          preview:
+            label === "Comment"
+              ? ["Plan", title, section !== title ? section : null].filter(Boolean).join(" · ")
+              : undefined,
+          text: selected.toString(),
+          source:
+            start === end
+              ? [start.dataset.quoteSource || "Transcript", section].filter(Boolean).join(" · ")
+              : "Transcript",
+        },
+        left: Math.max(8, Math.min(rect.left, window.innerWidth - 120)),
         top: Math.max(8, Math.min(rect.bottom + 8, window.innerHeight - 48)),
       });
     };
@@ -110,24 +142,83 @@ export function TranscriptQuoteAction({
       document.removeEventListener("keydown", onKeyDown, true);
       window.removeEventListener("resize", dismiss);
     };
-  }, [disabled, transcriptRef, label]);
+  }, [disabled, transcriptRef, label, note]);
 
-  if (!selection || disabled) return null;
+  if (disabled) return null;
+  if (note)
+    return (
+      <Dialog open onOpenChange={() => setNote(undefined)}>
+        <DialogContent
+          aria-describedby={undefined}
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            document.querySelector<HTMLTextAreaElement>('textarea[name="message"]')?.focus();
+          }}
+        >
+          <DialogTitle>Add note</DialogTitle>
+          <form
+            className="min-w-0 space-y-3"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!note.comment?.trim()) return;
+              onQuote({ ...note, comment: note.comment.trim() });
+              setNote(undefined);
+            }}
+          >
+            <blockquote className="max-h-[22dvh] overflow-auto whitespace-pre-wrap border-l-2 pl-3 text-sm text-muted-foreground [overflow-wrap:anywhere]">
+              {note.text}
+            </blockquote>
+            <Textarea
+              aria-label="Note"
+              placeholder="Write a note…"
+              value={note.comment ?? ""}
+              onChange={(e) => setNote({ ...note, comment: e.target.value })}
+            />
+            <div className="flex items-center justify-end gap-2">
+              <Button type="button" variant="ghost" size="sm" onClick={() => setNote(undefined)}>
+                Cancel
+              </Button>
+              <AddToChatButton disabled={!note.comment?.trim()} />
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
+    );
+  if (!selection) return null;
+  function pick(annotate: boolean) {
+    if (!selection) return;
+    if (annotate) setNote(selection.quote);
+    else onQuote(selection.quote);
+    setSelection(null);
+    window.getSelection()?.removeAllRanges();
+  }
   return createPortal(
-    <Button
-      className="fixed z-50 shadow-md"
+    <div
+      className="fixed z-50 flex items-center gap-1 rounded-xl border bg-popover p-1 shadow-md"
       style={{ left: selection.left, top: selection.top }}
-      type="button"
-      size="sm"
       onPointerDown={(event) => event.preventDefault()}
-      onClick={() => {
-        onQuote({ id: nanoid(), text: selection.text, source: selection.source });
-        setSelection(null);
-        window.getSelection()?.removeAllRanges();
-      }}
     >
-      <QuoteIcon className="size-4" /> {label}
-    </Button>,
+      {label === "Comment" ? (
+        <Button type="button" size="sm" onClick={() => pick(false)}>
+          <QuoteIcon />
+          {label}
+        </Button>
+      ) : (
+        <>
+          <AddToChatButton onClick={() => pick(false)} />
+          <Button
+            type="button"
+            size="icon-sm"
+            variant="ghost"
+            aria-label="Add note"
+            title="Add note"
+            onClick={() => pick(true)}
+          >
+            <NotebookPenIcon />
+          </Button>
+        </>
+      )}
+    </div>,
     document.body,
   );
 }
@@ -147,20 +238,25 @@ export function TranscriptQuotePreview({
     <div
       role="group"
       aria-label="Quoted selections"
-      className="mx-3 mt-3 max-h-32 min-w-0 self-stretch space-y-2 overflow-y-auto"
+      className="mx-3 mt-3 max-h-[min(25dvh,12rem)] min-w-0 self-stretch space-y-2 overflow-y-auto"
     >
       {quotes.map((quote) => (
         <div className="flex min-w-0 gap-2 rounded-md border bg-muted/40 p-2 text-xs" key={quote.id}>
           <QuoteIcon className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" />
           <div className="min-w-0 flex-1">
-            <div className="mb-1 font-medium text-muted-foreground">{quote.source}</div>
-            <blockquote className="max-h-16 overflow-auto whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
+            <div title={quote.source} className="mb-1 truncate font-medium text-muted-foreground">
+              {quote.preview ?? quote.source}
+            </div>
+            <blockquote
+              className="max-h-10 overflow-auto whitespace-pre-wrap break-words [overflow-wrap:anywhere] data-[annotated=true]:border-l-2 data-[annotated=true]:pl-2 data-[annotated=true]:text-muted-foreground"
+              data-annotated={!!quote.comment}
+            >
               {quote.text}
             </blockquote>
             {quote.comment !== undefined &&
               (editingId === quote.id ? (
                 <Textarea
-                  aria-label={`Comment on ${quote.source}`}
+                  aria-label={`Comment on ${quote.preview ?? quote.source}`}
                   className="mt-1 min-h-8 text-xs"
                   onChange={(event) => onEdit(quote.id, event.currentTarget.value)}
                   onKeyDown={(event) => {
@@ -177,7 +273,9 @@ export function TranscriptQuotePreview({
           </div>
           {quote.comment !== undefined && (
             <button
-              aria-label={editingId === quote.id ? "Done editing comment" : `Edit comment on ${quote.source}`}
+              aria-label={
+                editingId === quote.id ? "Done editing comment" : `Edit comment on ${quote.preview ?? quote.source}`
+              }
               className="self-start rounded p-1 hover:bg-muted"
               onClick={() => setEditingId((id) => (id === quote.id ? null : quote.id))}
               type="button"

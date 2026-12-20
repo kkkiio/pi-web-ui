@@ -15,6 +15,7 @@ export type PromptImage = {
 };
 
 export type PromptCommand = {
+  planContext?: string;
   message: string;
   images?: PromptImage[];
 };
@@ -315,6 +316,7 @@ export type ExtensionDialog = {
 };
 
 export type CommandAction = {
+  name: string;
   label: string;
   desc: string;
   icon: ComponentType<{ className?: string }>;

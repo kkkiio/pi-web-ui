@@ -21,7 +21,7 @@ import { cn } from "@/lib/utils";
 import { copyText } from "../../core/format";
 import { usePiWebUiStore } from "../../core/store";
 import type { GitChangedFile, GitDiffPanelTab, GitDiffResult } from "../../core/types";
-import type { TranscriptQuote } from "./transcript-quote";
+import { AddToChatButton, type TranscriptQuote } from "./transcript-quote";
 import "./git-diff-tab.css";
 
 type ReviewEntry = GitChangedFile & { id: string };
@@ -511,9 +511,7 @@ function ReviewFile({
               >
                 Cancel
               </Button>
-              <Button disabled={!comment.trim()} size="sm" type="submit">
-                Add to Chat
-              </Button>
+              <AddToChatButton disabled={!comment.trim()} />
             </div>
           </form>
         );

@@ -41,6 +41,7 @@ When("I comment on the new scope and send it to Pi", async ({ page }) => {
   await page.getByRole("button", { name: "Comment", exact: true }).click();
   await page.getByRole("textbox", { name: "Plan comment" }).fill("Also include edits.");
   await page.getByRole("button", { name: "Add to Chat", exact: true }).click();
+  await expect(page.getByRole("group", { name: "Quoted selections" })).toContainText("Plan · Offline export · Scope");
   await page.getByRole("textbox", { name: "Message Pi" }).fill("Please revise.");
   await page.getByRole("button", { name: "Submit", exact: true }).click();
 });
@@ -51,7 +52,7 @@ Then("Pi receives the quoted scope and my comment", async ({ page }) => {
       .getByText(/Also include edits/)
       .last(),
   ).toBeVisible();
-  await world.harness?.waitForSessionText("> Only new records.");
+  await world.harness?.waitForSessionText("Only new records.");
 });
 When("I request an export revision", async ({ page }) => {
   await expect(approve(page)).toBeVisible();

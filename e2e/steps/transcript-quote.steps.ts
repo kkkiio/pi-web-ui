@@ -129,9 +129,9 @@ Then("Pi receives the exact quotes and feedback after reload", async ({ page }) 
   await page.reload();
   await expect(page.getByRole("log").getByText(feedback, { exact: true })).toBeVisible();
   const sent = persistedPrompt();
-  expect(sent).toContain(`Quoted from Assistant:\n> ${partial}`);
-  expect(sent).toContain("Quoted from Assistant reasoning:\n> exact failure");
-  expect(sent).toContain("Quoted from bash output:\n> first output line\n> second output line");
+  expect(sent).toContain(`<quote>\n<source>Assistant</source>\n<text>${partial}</text>\n</quote>`);
+  expect(sent).toContain("<source>Assistant reasoning</source>\n<text>exact failure</text>");
+  expect(sent).toContain("<source>bash output</source>\n<text>\nfirst output line\nsecond output line\n</text>");
 });
 When("I remove the attached quote", async ({ page }) => {
   await page.getByRole("button", { name: "Remove quote", exact: true }).click();
@@ -169,8 +169,8 @@ When("I send only the quote", async ({ page }) => {
   await page.getByRole("button", { name: "Submit", exact: true }).click();
 });
 Then("Pi receives the quote without feedback", async ({ page }) => {
-  await expect(page.getByRole("log").getByText(partial, { exact: true })).toBeVisible();
-  expect(persistedPrompt()).toBe(`Quoted from Assistant:\n> ${partial}`);
+  await expect(page.getByRole("log").getByText(`<text>${partial}</text>`, { exact: false })).toBeVisible();
+  expect(persistedPrompt()).toBe(`<quote>\n<source>Assistant</source>\n<text>${partial}</text>\n</quote>`);
 });
 Given("Pi is ready to discuss report exports", async ({ page }) => {
   harness = await startPiWebUi("report-export", { sessionName: "Preview report exports" });
@@ -207,7 +207,7 @@ Then("the transcript shows the verified dry-run result", async ({ page }) => {
   });
   await expect(result).toBeVisible();
   await expect(page.getByRole("button", { name: "Submit", exact: true })).toBeVisible();
-  expect(persistedPrompt()).toContain("Quoted from Assistant:\n> I’d print those paths in dry-run mode");
+  expect(persistedPrompt()).toContain("<text>I’d print those paths in dry-run mode</text>");
   const testOutput = execFileSync(process.execPath, ["--test", "--test-reporter=tap", "export.test.mjs"], {
     cwd: harness.workspaceDir,
     encoding: "utf8",
@@ -244,4 +244,28 @@ Then("Git Diff shows the dry-run change", async ({ page }) => {
 After(async () => {
   await harness?.stop();
   harness = null;
+});
+
+When("I attach a note to an assistant sentence", async ({ page }) => {
+  await selectText(page.getByText("The retry policy must preserve the original request.", { exact: true }), partial);
+  await page.getByRole("button", { name: "Add note" }).click();
+  const dialog = page.getByRole("dialog", { name: "Add note" });
+  await expect(dialog).toContainText(partial);
+  await dialog.getByRole("textbox", { name: "Note" }).fill("Include the headers.");
+  await dialog.getByRole("button", { name: "Add to Chat" }).click();
+  await expect(page.getByRole("group", { name: "Quoted selections" })).toContainText("Include the headers.");
+});
+When("I edit the note on its card", async ({ page }) => {
+  await page.getByRole("button", { name: "Edit comment on Assistant" }).click();
+  await page
+    .getByRole("textbox", { name: "Comment on Assistant" })
+    .fill("Keep the original headers for Request<T> && retry.");
+  await page.getByRole("button", { name: "Done editing comment" }).click();
+  await expect(page.getByRole("textbox", { name: "Message Pi" })).toHaveValue(feedback);
+});
+Then("Pi receives the selection, revised note and separate message", async ({ page }) => {
+  await expect(page.getByText("Hello, Pi Web UI received your message.", { exact: true })).toBeVisible();
+  expect(persistedPrompt()).toBe(
+    `<quote>\n<source>Assistant</source>\n<text>${partial}</text>\n<note>Keep the original headers for Request<T> && retry.</note>\n</quote>\n\n${feedback}`,
+  );
 });
