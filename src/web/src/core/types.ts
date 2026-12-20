@@ -1,6 +1,7 @@
 import type { DilViewState } from "@kkkiio/dil-core";
 import type { ChatStatus } from "ai";
 import type { ComponentType } from "react";
+import type { NudgeState } from "../../../../extensions/feedback-protocol.ts";
 
 export type ConnectionState = "connecting" | "connected" | "disconnected";
 export type LightPalette = "warm-paper" | "solarized-light";
@@ -68,7 +69,8 @@ export type ChatItem =
       id: string;
       text: string;
       tone?: SystemTone;
-      answerSummary?: boolean;
+      nudge?: boolean;
+      answerQuestion?: string;
       plan?: import("../../../../extensions/question-protocol.ts").Plan;
       entryId?: string;
       relatedEntryIds?: string[];
@@ -190,6 +192,7 @@ export type WsError = {
 export type StateSyncPayload = {
   sessionId?: string;
   pendingAnswers?: string[];
+  nudge?: NudgeState | null;
   liveEvents?: WsEvent[];
   entries?: SessionEntry[];
   tree?: SessionTreeNode[];

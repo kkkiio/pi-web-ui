@@ -1,4 +1,5 @@
 import type { StateCreator } from "zustand";
+import type { NudgeState } from "../../../../../extensions/feedback-protocol.ts";
 import type { PiClient } from "../pi-client";
 import type {
   ChatItem,
@@ -37,6 +38,8 @@ export type SessionSlice = {
   items: ChatItem[];
   answers: Map<string, string>;
   pendingAnswers: Set<string>;
+  nudge: NudgeState | null;
+  setNudge: (nudge: NudgeState | null) => void;
   streamingMessage: Extract<ChatItem, { kind: "message" }> | null;
   chatStatus: ChatSubmitStatus;
   compaction: { status: "running" | "failed" | "cancelled"; message?: string } | null;

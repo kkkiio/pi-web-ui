@@ -1,3 +1,4 @@
+import { NUDGE_TEXT } from "../../../../../extensions/feedback-protocol.ts";
 import {
   ANSWER_TYPE,
   isQuestionTool,
@@ -14,6 +15,7 @@ import {
   extractThinking,
   extractToolCalls,
   findLastUsage,
+  nudgeItem,
   parseToolOutput,
   sumUsageTotals,
   syncToItems,
@@ -49,6 +51,8 @@ function takeStreamingMessage(published: SessionSlice["streamingMessage"]) {
 export const createSessionSlice: StoreSlice<SessionSlice> = (set, get) => ({
   items: [],
   answers: new Map(),
+  nudge: null,
+  setNudge: (nudge) => set({ nudge }),
   pendingAnswers: new Set(),
   streamingMessage: null,
   chatStatus: "ready",
@@ -134,6 +138,7 @@ export const createSessionSlice: StoreSlice<SessionSlice> = (set, get) => ({
       error: null,
       items,
       answers,
+      nudge: sync.nudge ?? null,
       pendingAnswers: new Set(sync.pendingAnswers),
       streamingMessage: keepStreaming ? liveMessage : null,
       lastUsage: findLastUsage(entries),
@@ -300,6 +305,10 @@ export const createSessionSlice: StoreSlice<SessionSlice> = (set, get) => ({
       const text = extractText(event.message.content);
       const images = extractImages(event.message.content);
       const { id = nextId("user"), timestamp } = event.message;
+      if (text === NUDGE_TEXT && !images.length) {
+        set((state) => ({ items: [...state.items, nudgeItem(id)] }));
+        return;
+      }
       if (!text && images.length === 0) return;
       set((state) => ({
         items: [...state.items, { kind: "message", id, role: "user", text, images, timestamp }],

@@ -74,15 +74,13 @@ function QuestionCard({
     <section aria-label={question.question} className="min-w-0 rounded-2xl border bg-card p-4 text-sm shadow-sm">
       <div className="flex items-start gap-2 font-medium">
         {answer ? (
-          <Check className="size-4 shrink-0 text-emerald-600" />
+          <Check aria-label="Answered" className="size-4 shrink-0 text-emerald-600" />
         ) : (
           <CircleHelp className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
         )}
         <span className="break-words">{question.question}</span>
       </div>
-      {answer ? (
-        <p className="mt-2 whitespace-pre-wrap break-words pl-6 text-muted-foreground">{answer}</p>
-      ) : (
+      {!answer && (
         <fieldset disabled={busy || !connected} className="mt-3 grid min-w-0 gap-1">
           {question.options?.map((option, i) => (
             <button

@@ -6,7 +6,7 @@ Agent 可以在工作中提问。用户可以立即作答，也可以等 Agent �
 
 - 选择推荐项、其他选项，或输入自己的答案。推荐项不会自动发送。
 - 一批问题可以分开回答。每题只接受一次提交，多个窗口显示同一份答案。
-- 回答后原卡片显示答案，对话中的 `Answer sent` 可以展开。想更正时直接发送新消息。
+- 回答后原卡片保留问题和勾选标记。回答时的右侧气泡显示原问题和答案。想更正时直接发送新消息。
 - 回退或分叉后，旧分支的未答问题仅供阅读。
 
 ## How to get to it (user POV)
@@ -39,7 +39,7 @@ qa_proof pending
 control-piwebui agent state
 qa_browser click --role button --name "New files only"
 qa_browser wait --text "Noted your answer: New files only"
-qa_browser wait --text "Answer sent"
+qa_browser wait --role group --name "Your answer"
 qa_proof answered
 control-piwebui transcript --json
 control-piwebui stop --purge

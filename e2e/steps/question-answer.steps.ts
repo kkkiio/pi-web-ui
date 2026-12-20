@@ -3,6 +3,7 @@ import { createBdd } from "playwright-bdd";
 import { world } from "./world";
 
 const { Given, When, Then } = createBdd();
+const answers = (page: Page) => page.getByRole("group", { name: "Your answer", exact: true });
 const option = (page: Page) => page.getByRole("button", { name: "New files only", exact: true });
 const destination = (page: Page) => page.getByRole("region", { name: "Where should the export go?" });
 const scope = (page: Page) => page.getByRole("region", { name: "Which files should we export?" });
@@ -23,9 +24,11 @@ When("I choose the recommended export option", async ({ page }) => {
   await option(page).click();
 });
 Then("my chosen export option is read-only", async ({ page }) => {
-  await expect(scope(page).getByText("New files only", { exact: true })).toBeVisible();
+  await expect(
+    answers(page).filter({ hasText: "Which files should we export?" }).getByText("New files only", { exact: true }),
+  ).toBeVisible();
   await expect(scope(page).getByRole("button")).toHaveCount(0);
-  await expect(page.getByText("Answer sent")).toBeVisible();
+  await expect(answers(page)).toBeVisible();
 });
 When("I enter {string} as the export destination", async ({ page }, answer: string) => {
   await destination(page).getByRole("textbox").fill(answer);
@@ -39,15 +42,17 @@ When("I answer the export question from two windows at once", async ({ page, con
 });
 Then("both windows show the same single answer", async ({ context }) => {
   for (const page of context.pages()) {
-    await expect(scope(page).getByText("New files only", { exact: true })).toBeVisible();
+    await expect(
+      answers(page).filter({ hasText: "Which files should we export?" }).getByText("New files only", { exact: true }),
+    ).toBeVisible();
     await expect(page.getByText("Noted your answer: New files only", { exact: true })).toBeVisible();
-    await expect(page.getByText("Answer sent")).toHaveCount(1);
+    await expect(answers(page)).toHaveCount(1);
   }
 });
 Then("both answers remain visible", async ({ page }) => {
-  await expect(scope(page)).toContainText("New files only");
-  await expect(destination(page)).toContainText("Downloads");
-  await expect(page.getByText("Answer sent")).toHaveCount(2);
+  await expect(answers(page).filter({ hasText: "Which files should we export?" })).toContainText("New files only");
+  await expect(answers(page).filter({ hasText: "Where should the export go?" })).toContainText("Downloads");
+  await expect(answers(page)).toHaveCount(2);
 });
 When("I rewind to the discussion of the export directory", async ({ page }) => {
   await expect(destination(page).getByRole("textbox")).toBeVisible();

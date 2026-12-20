@@ -1,9 +1,13 @@
-import { CREATE_PLAN_TOOL, PLAN_TYPE } from "../../../../../extensions/question-protocol.ts";
+import { ANSWER_TYPE, CREATE_PLAN_TOOL, PLAN_TYPE } from "../../../../../extensions/question-protocol.ts";
 import type { RpcEvent, StateSyncPayload, WsEvent } from "../types";
 import type { PiWebUiStore } from "./types";
 
 export function dispatchPiEvent(store: PiWebUiStore, data: WsEvent) {
   const payload = data.payload ?? {};
+  if (data.event === "nudge_state") {
+    store.setNudge((payload as Pick<StateSyncPayload, "nudge">).nudge ?? null);
+    return;
+  }
   if (data.event === "state_sync") {
     store.applyStateSync(payload as StateSyncPayload);
     return;
@@ -41,7 +45,11 @@ export function dispatchPiEvent(store: PiWebUiStore, data: WsEvent) {
       store.applyMessageUpdate(event);
       break;
     case "message_end":
-      if (event.message?.customType === PLAN_TYPE || event.message?.toolName === CREATE_PLAN_TOOL)
+      if (
+        event.message?.customType === ANSWER_TYPE ||
+        event.message?.customType === PLAN_TYPE ||
+        event.message?.toolName === CREATE_PLAN_TOOL
+      )
         void store.requestConversationSync({ debounce: true });
       store.applyMessageEnd(event);
       break;

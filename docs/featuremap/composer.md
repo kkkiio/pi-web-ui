@@ -4,6 +4,8 @@
 
 ## Sub-features
 
+- Pi 工作时，点击停止按钮左侧的铃铛（Ask for an update）可提醒 Pi 汇报进度并继续工作。草稿和附件留在输入框中。Pi 接收提醒前铃铛暂时禁用，接收后对话显示 `You nudged Pi`。进度直接显示在对话中。
+
 - 输入 `/` 可选择 `/plan`、`/model`、`/diff`、`/settings`、`/compact`、`/export`、`/stats`、`/expand` 或 `/collapse`。继续输入可按命令名前缀筛选。
 - 选择 [Plan](./plan.md) 后，输入框内出现 Plan 标签。点 × 或在正文开头按 Backspace 可以移除标签，保留主题文字。
 - 选中助手回复、思考或工具输出中的一段文字。点击带加号的对话气泡（Add to Chat）可直接引用。点击笔记图标（Add note）可先写批注。
@@ -13,7 +15,7 @@
 
 ## How to get to it (user POV)
 
-在 Message Pi 输入 `/pl`，按 Tab 选中 Plan。填写主题，按 Enter 发送。在回复中选中文字，点击 Add note，写完后点对话气泡。继续在输入框写正文，确认后一起发送。
+在 Message Pi 输入 `/pl`，按 Tab 选中 Plan。填写主题，按 Enter 发送。在回复中选中文字，点击 Add note，写完后点 Add to Chat。继续在输入框写正文，确认后一起发送。
 
 ## Driving it with control-piwebui
 

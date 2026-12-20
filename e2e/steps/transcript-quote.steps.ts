@@ -248,11 +248,11 @@ After(async () => {
 
 When("I attach a note to an assistant sentence", async ({ page }) => {
   await selectText(page.getByText("The retry policy must preserve the original request.", { exact: true }), partial);
-  await page.getByRole("button", { name: "Add note" }).click();
+  await page.getByRole("button", { name: "Add note" }).click({ position: { x: 1, y: 16 } });
   const dialog = page.getByRole("dialog", { name: "Add note" });
   await expect(dialog).toContainText(partial);
   await dialog.getByRole("textbox", { name: "Note" }).fill("Include the headers.");
-  await dialog.getByRole("button", { name: "Add to Chat" }).click();
+  await dialog.getByRole("button", { name: "Add to Chat" }).filter({ hasText: "Add to Chat" }).click();
   await expect(page.getByRole("group", { name: "Quoted selections" })).toContainText("Include the headers.");
 });
 When("I edit the note on its card", async ({ page }) => {

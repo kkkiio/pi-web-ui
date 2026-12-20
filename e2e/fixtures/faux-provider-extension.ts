@@ -15,6 +15,7 @@ import exportClarifyResponses from "./responses/export-clarify.ts";
 import externalArtifactResponses from "./responses/external-artifact.ts";
 import imageResponses from "./responses/image-previews.ts";
 import lensResponses from "./responses/lens.ts";
+import nudge from "./responses/nudge.ts";
 import planapproval from "./responses/plan-approval.ts";
 import plankickoff from "./responses/plan-kickoff.ts";
 import processGroupResponses, {
@@ -39,6 +40,7 @@ const responsesByName = {
   "qa-question": qaquestion,
   "image-previews": imageResponses,
   lens: lensResponses,
+  nudge,
   "prompt-draft": promptDraftResponses,
   "process-group": processGroupResponses,
   compaction: [

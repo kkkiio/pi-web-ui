@@ -63,11 +63,19 @@ When("I request an export revision", async ({ page }) => {
 });
 Then("the revised brief and a fresh approval request appear", async ({ page }) => {
   await expect(panel(page)).toContainText("Export new files only.");
-  await expect(page.getByText("New files only", { exact: true }).first()).toBeVisible();
+  await expect(
+    page.getByRole("group", { name: "Your answer" }).getByText("New files only", { exact: true }),
+  ).toBeVisible();
   await expect(approve(page)).toBeEnabled();
 });
 When("I approve the first available plan", async ({ page }) => {
   await approve(page).first().click();
+  await expect(
+    page
+      .getByRole("group", { name: "Your answer" })
+      .filter({ hasText: "Implement “Offline export”?" })
+      .getByText("Yes, implement this plan", { exact: true }),
+  ).toBeVisible();
 });
 Then("Pi starts the revised plan", async ({ page }) => {
   await expect(page.getByRole("log")).toContainText(`Starting implementation for ${first}`);
