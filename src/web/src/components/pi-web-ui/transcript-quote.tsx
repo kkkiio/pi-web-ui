@@ -9,16 +9,23 @@ import { Textarea } from "@/components/ui/textarea";
 
 export type TranscriptQuote = { id: string; source: string; preview?: string; text: string; comment?: string };
 
+function quoteField(tag: "source" | "text" | "note", value: string) {
+  const content = value.replace(/^[ \t]*<\/?(?:quote|source|text|note)>[ \t]*$/gm, (line) => line.replace("<", "\\<"));
+  const gap = content.includes("\n") ? "\n" : "";
+  return `<${tag}>${gap}${content}${gap}</${tag}>`;
+}
+
 export function formatQuotedPrompt(text: string, quotes: TranscriptQuote[]) {
-  const selections = quotes.map(
-    (quote) =>
-      `Quoted from ${quote.source}:\n${quote.text
-        .split("\n")
-        .map((line) => `> ${line}`)
-        .join("\n")}${quote.comment?.trim() ? `\n\nComment: ${quote.comment.trim()}` : ""}`,
+  const attachments = quotes.map(({ source, text, comment }) =>
+    [
+      "<quote>",
+      quoteField("source", source),
+      quoteField("text", text),
+      ...(comment?.trim() ? [quoteField("note", comment.trim())] : []),
+      "</quote>",
+    ].join("\n"),
   );
-  const prompt = text.trim();
-  return [...selections, prompt].filter(Boolean).join("\n\n");
+  return [...attachments, text.trim()].filter(Boolean).join("\n\n");
 }
 
 function quoteSource(node: Node | null) {

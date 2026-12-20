@@ -52,7 +52,7 @@ Then("Pi receives the quoted scope and my comment", async ({ page }) => {
       .getByText(/Also include edits/)
       .last(),
   ).toBeVisible();
-  await world.harness?.waitForSessionText("> Only new records.");
+  await world.harness?.waitForSessionText("Only new records.");
 });
 When("I request an export revision", async ({ page }) => {
   await expect(approve(page)).toBeVisible();

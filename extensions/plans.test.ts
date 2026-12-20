@@ -56,8 +56,13 @@ test("plans stay on their branch and approval refers to the requested document",
   assert.ok(tools.includes(APPROVAL_TOOL));
   const questions = createQuestions(pi);
   questions.activate();
-  plans.start(session, "同步 / export", [], "Quoted from Assistant:\n> Keep this file.");
-  assert.ok(sent[0].content.includes("> Keep this file."));
+  plans.start(
+    session,
+    "同步 / export",
+    [],
+    "<quote>\n<source>Assistant</source>\n<text>Keep this file.</text>\n</quote>",
+  );
+  assert.ok(sent[0].content.includes("<text>Keep this file.</text>"));
   assert.equal(sent[0].details.topic, "同步 / export");
   const first = sent[0].details;
   assert.equal(dirname(first.path), join(dir, "plans"));
