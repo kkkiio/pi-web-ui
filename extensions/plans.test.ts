@@ -45,7 +45,8 @@ test("plans stay on their branch and approval refers to the requested document",
       branch.push({ type: "custom_message", ...m });
     },
   } as unknown as ExtensionAPI;
-  const plans = createPlans(pi, () => {});
+  let notify = () => {};
+  const plans = createPlans(pi, () => notify());
   t.after(() => {
     plans.deactivate();
     rmSync(root, { recursive: true, force: true });
@@ -90,12 +91,25 @@ test("plans stay on their branch and approval refers to the requested document",
   assert.throws(() => plans.read(session, "unknown"), /unavailable/);
   symlinkSync(first.path, sent[1].details.path);
   assert.throws(() => plans.read(session, sent[1].details.planId), /Cannot display/);
-  first.path = join(dir, "plans", "wrong.md");
-  assert.throws(() => plans.read(session, first.planId), /Invalid/);
   dir = join(cwd, "sessions");
   plans.start(session, "Temporary", []);
-  const temporary = dirname(sent[sent.length - 1].details.path);
+  const second = sent[sent.length - 1].details;
+  const temporary = dirname(second.path);
   assert.ok(!temporary.startsWith(cwd));
+  t.after(() => rmSync(temporary, { recursive: true, force: true }));
   plans.close();
-  rmSync(temporary, { recursive: true, force: true });
+  assert.equal(plans.read(session, second.planId), null);
+  await request();
+  const changed = new Promise<void>((resolve, reject) => {
+    const timeout = setTimeout(() => reject(new Error("No update for displayed brief")), 3000);
+    notify = () => {
+      clearTimeout(timeout);
+      resolve();
+    };
+  });
+  writeFileSync(second.path, "# Updated");
+  await changed;
+  assert.equal(plans.read(session, second.planId), "# Updated");
+  first.path = join(dirname(first.path), "wrong.md");
+  assert.throws(() => plans.read(session, first.planId), /Invalid/);
 });

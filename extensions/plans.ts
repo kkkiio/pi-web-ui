@@ -42,27 +42,29 @@ function directory(session: Session) {
 }
 
 export function createPlans(pi: ExtensionAPI, changed: () => void) {
-  let watcher: FSWatcher | undefined;
-  let watched: string | undefined;
+  const watchers = new Map<string, FSWatcher>();
   let enabled = false;
   function close() {
-    watcher?.close();
-    watcher = undefined;
-    watched = undefined;
+    for (const watcher of watchers.values()) watcher.close();
+    watchers.clear();
   }
   function observe(dir: string) {
-    if (watched === dir) return;
-    close();
-    watcher = watch(dir, { persistent: false }, changed);
-    watcher.on("error", close);
-    watched = dir;
+    if (watchers.has(dir)) return;
+    const watcher = watch(dir, { persistent: false }, changed);
+    watcher.on("error", () => {
+      watcher.close();
+      watchers.delete(dir);
+    });
+    watchers.set(dir, watcher);
   }
   function read(session: Session, id: unknown) {
-    const plan = findPlan(session, id);
+    return loadBrief(findPlan(session, id), observe);
+  }
+  function loadBrief(plan: Plan, onDirectory?: (dir: string) => void) {
     const dir = dirname(plan.path);
     if (realpathSync(dir) !== dir || !basename(plan.path).endsWith(`-${plan.planId}.md`))
       throw new Error("Invalid plan path.");
-    observe(dir);
+    onDirectory?.(dir);
     if (!existsSync(plan.path)) return null;
     const stat = lstatSync(plan.path);
     if (!stat.isFile() || stat.size > 2_000_000) throw new Error("Cannot display this plan.");
@@ -78,7 +80,6 @@ export function createPlans(pi: ExtensionAPI, changed: () => void) {
     const path = join(directory(session), `${new Date().toISOString().slice(0, 10)}-${slug}-${planId}.md`);
     const instructions = readFileSync(new URL("./PLAN.md", import.meta.url), "utf8");
     const text = `${instructions}\nplanId: ${planId}\nBrief path: ${path}\nTopic: ${topic}`;
-    observe(dirname(path));
     pi.sendMessage(
       {
         customType: PLAN_TYPE,
@@ -102,7 +103,7 @@ export function createPlans(pi: ExtensionAPI, changed: () => void) {
         if (!enabled) throw new Error("Web UI is unavailable.");
         const session = ctx.sessionManager;
         const plan = findPlan(session, planId);
-        if (!read(session, planId)?.trim()) throw new Error("Write the brief before requesting approval.");
+        if (!loadBrief(plan)?.trim()) throw new Error("Write the brief before requesting approval.");
         return {
           content: [{ type: "text", text: `Approval requested for ${plan.topic}. Await the user's decision.` }],
           details: {
