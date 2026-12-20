@@ -11,13 +11,15 @@ import {
   SessionManager,
 } from "@earendil-works/pi-coding-agent";
 import { DIL_SYSTEM_PROMPT } from "@kkkiio/dil-core/prompt";
+import { createFeedback } from "./feedback.ts";
 import { createDilPrompt, type DilPromptController } from "./system-prompt.ts";
 
-test("the agent receives DIL guidance after Web UI activation", async (t) => {
+test("the agent receives DIL and progress guidance only while Web UI is active", async (t) => {
   const cwd = mkdtempSync(join(tmpdir(), "pi-web-ui-prompt-"));
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
   const faux = fauxProvider();
-  faux.setResponses([fauxAssistantMessage("OK"), fauxAssistantMessage("OK")]);
+  faux.setResponses([fauxAssistantMessage("OK"), fauxAssistantMessage("OK"), fauxAssistantMessage("OK")]);
+  let feedback: ReturnType<typeof createFeedback> | undefined;
   let dilPrompt: DilPromptController | undefined;
   const services = await createAgentSessionServices({
     cwd,
@@ -32,6 +34,7 @@ test("the agent receives DIL guidance after Web UI activation", async (t) => {
           name: "web-ui-activation-test",
           factory: (pi) => {
             pi.registerProvider(faux.provider);
+            feedback = createFeedback(pi);
             dilPrompt = createDilPrompt(pi);
           },
         },
@@ -42,20 +45,30 @@ test("the agent receives DIL guidance after Web UI activation", async (t) => {
     services,
     sessionManager: SessionManager.inMemory(cwd),
     model: faux.getModel(),
-    noTools: "all",
   });
 
   try {
-    assert.ok(dilPrompt);
+    assert.ok(dilPrompt && feedback);
+    assert.equal(dilPrompt.active, false);
     await session.prompt("Hello");
     const before = getCurrentSystemPrompt(session.messages);
+    feedback.activate();
     dilPrompt.activate();
+    assert.ok(dilPrompt.active);
     await session.prompt("Hello");
     const after = getCurrentSystemPrompt(session.messages);
+    feedback.deactivate();
+    dilPrompt.deactivate();
+    assert.equal(dilPrompt.active, false);
+    await session.prompt("Hello");
+    const stopped = getCurrentSystemPrompt(session.messages);
     assert.equal(faux.getPendingResponseCount(), 0);
 
-    assert.ok(!before.includes(DIL_SYSTEM_PROMPT));
-    assert.ok(after.includes(DIL_SYSTEM_PROMPT));
+    for (const guidance of [DIL_SYSTEM_PROMPT, "Keep the user informed during longer tasks"]) {
+      assert.ok(!before.includes(guidance));
+      assert.ok(after.includes(guidance));
+      assert.ok(!stopped.includes(guidance));
+    }
   } finally {
     session.dispose();
   }
