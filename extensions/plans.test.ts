@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSyn
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { createPlans } from "./plans.ts";
 import { APPROVAL_TOOL, APPROVE, CREATE_PLAN_TOOL, PLAN_TYPE, type Plan } from "./question-protocol.ts";
@@ -67,9 +68,18 @@ test("plans stay on their branch and approval refers to the requested document",
     branch.push({ type: "message", message: { role: "toolResult", toolName: CREATE_PLAN_TOOL, details: plan } });
     return plan;
   };
-  await assert.rejects(draft(), /Start a plan/);
+  const standalone = await create(
+    "draft",
+    { title: "独立创建", slug: "standalone", content: "# Draft" },
+    undefined,
+    undefined,
+    ctx,
+  );
+  rmSync((standalone.details as Plan).path);
   plans.start("同步 / export", [], "<quote>\n<source>Assistant</source>\n<text>Keep this file.</text>\n</quote>");
   assert.ok(sent[0].content.includes("<text>Keep this file.</text>"));
+  assert.ok(sent[0].content.includes(fileURLToPath(new URL("./PLAN.md", import.meta.url))));
+  assert.ok(!sent[0].content.includes("You are planning a change"));
   assert.equal(sent[0].details.topic, "同步 / export");
   await assert.rejects(draft("../escape"), /slug/);
   await assert.rejects(draft("valid", "  "), /Markdown/);

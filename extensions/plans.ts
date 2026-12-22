@@ -12,6 +12,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, relative, sep } from "node:path";
+import { fileURLToPath } from "node:url";
 import type { ExtensionAPI, ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
 import { APPROVAL_TOOL, APPROVE, CREATE_PLAN_TOOL, PLAN_TYPE, type Plan, planFromEntry } from "./question-protocol.ts";
@@ -51,23 +52,23 @@ function createBrief(session: Session, title: string, slug: string, content: str
     throw new Error("Use a short lowercase kebab-case slug, e.g. offline-export.");
   for (const entry of session.getBranch().reverse()) {
     if (planFromEntry(entry)) throw new Error("A brief already exists. Edit that file instead.");
-    if (entry.type === "custom_message" && entry.customType === PLAN_TYPE) {
-      const dir = directory(session);
-      const stem = `${new Date().toISOString().slice(0, 10)}-${slug}`;
-      const planId = randomUUID();
-      let path = join(dir, `${stem}.md`);
-      try {
-        writeFileSync(path, content, { flag: "wx", mode: 0o600 });
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
-        path = join(dir, `${stem}-${planId.slice(0, 8)}.md`);
-        writeFileSync(path, content, { flag: "wx", mode: 0o600 });
-      }
-      return { planId, title: title.trim(), path };
-    }
+    if (entry.type === "custom_message" && entry.customType === PLAN_TYPE) break;
   }
-  throw new Error("Start a plan with /plan before creating a brief.");
+  const dir = directory(session);
+  const stem = `${new Date().toISOString().slice(0, 10)}-${slug}`;
+  const planId = randomUUID();
+  let path = join(dir, `${stem}.md`);
+  try {
+    writeFileSync(path, content, { flag: "wx", mode: 0o600 });
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+    path = join(dir, `${stem}-${planId.slice(0, 8)}.md`);
+    writeFileSync(path, content, { flag: "wx", mode: 0o600 });
+  }
+  return { planId, title: title.trim(), path };
 }
+
+const guidancePath = fileURLToPath(new URL("./PLAN.md", import.meta.url));
 
 export function createPlans(pi: ExtensionAPI, changed: () => void) {
   const watchers = new Map<string, FSWatcher>();
@@ -108,8 +109,7 @@ export function createPlans(pi: ExtensionAPI, changed: () => void) {
     return readFileSync(plan.path, "utf8");
   }
   function start(topic: string, images: { type: "image"; data: string; mimeType: string }[], planContext?: string) {
-    const instructions = readFileSync(new URL("./PLAN.md", import.meta.url), "utf8");
-    const text = `${instructions}\nTopic: ${topic}${planContext ? `\n\n${planContext}` : ""}`;
+    const text = `Read and follow the planning workflow in ${guidancePath} before replying.\nTopic: ${topic}${planContext ? `\n\n${planContext}` : ""}`;
     pi.sendMessage(
       {
         customType: PLAN_TYPE,
@@ -126,8 +126,7 @@ export function createPlans(pi: ExtensionAPI, changed: () => void) {
       name: CREATE_PLAN_TOOL,
       label: "Create plan brief",
       executionMode: "sequential",
-      description:
-        "Create the first Markdown brief for the current /plan. Choose a concise title in the user's language and a short descriptive English kebab-case slug. Returns the planId and absolute path for future edits and approval.",
+      description: `Create the first Markdown brief for a plan. Follow the planning workflow in ${guidancePath} before creating the brief. Choose a concise title in the user's language and a short descriptive English kebab-case slug. Returns the planId and absolute path for future edits and approval.`,
       parameters: Type.Object({
         title: Type.String({ minLength: 1 }),
         slug: Type.String({ pattern: slugPattern.source, maxLength: 72 }),
@@ -146,8 +145,7 @@ export function createPlans(pi: ExtensionAPI, changed: () => void) {
       name: APPROVAL_TOOL,
       label: "Request plan approval",
       executionMode: "sequential",
-      description:
-        "Request approval for a completed /plan brief. Wait for explicit approval in a subsequent user message before implementing.",
+      description: `Request approval for a completed plan brief. Follow the planning workflow in ${guidancePath}. Wait for explicit approval in a subsequent user message before implementing.`,
       parameters: Type.Object({ planId: Type.String() }),
       async execute(_id, { planId }, _signal, _update, ctx) {
         if (!enabled) throw new Error("Web UI is unavailable.");
