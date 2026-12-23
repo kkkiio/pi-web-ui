@@ -13,6 +13,7 @@ pi-session-*.html
 .env
 AGENTS.local.md
 .scratch/
+artifacts/
 
 evals/dil/
 coverage/

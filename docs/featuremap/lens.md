@@ -25,9 +25,9 @@ Lens 让用户在 Git 项目的 Pi 对话里核对助手引用的代码。悬停
 | 无行号 | 行内代码中的 `parser.ts`，或 `[parser](./src/parser.ts)` | 从第 1 行开始 |
 | 无扩展名路径 | `src/parser:42`、`bin/helper` | 自动识别时保持普通文本 |
 
-带行号的引用可写在普通文本、粗体或行内代码中。行号从 1 开始，连续范围从小到大。无行号时，行内代码和本地文件链接可以打开文件。带空格的路径使用行内代码或本地文件链接。
+带行号的引用可写在普通文本、粗体或行内代码中。行号从 1 开始，连续范围从小到大。无行号时，行内代码和本地文件链接可以打开文件。带空格的路径使用本地文件链接，或使用空格只出现在目录分隔符之后的行内代码（例如 `docs/my notes.md:2`）。
 
-自动识别的路径必须以文件扩展名结尾，或者末尾路径段属于特殊文件名：`Dockerfile`、`Makefile`、`justfile`、`Justfile`、`Gemfile`、`Procfile`。只有目录形状但没有扩展名的路径（例如 `src/parser` 或 `bin/helper:8`）不会自动变成引用。
+自动识别的路径必须以文件扩展名结尾，或者末尾路径段属于特殊文件名：`Dockerfile`、`Makefile`、`justfile`、`Justfile`、`Gemfile`、`Procfile`。只有目录形状但没有扩展名的路径（例如 `src/parser` 或 `bin/helper:8`）不会自动变成引用。只有由字母、数字和 `. _ + ~ - / \` 组成的路径才会自动识别；`@` 开头的标识符（例如 `@jobs.serialized`）、带空格却没有目录分隔符的命令输出（例如 `M .gitignore`）、命令与带空格路径写在一起的行内代码（例如 `git diff docs/my notes.md`）以及含其他特殊符号的命令输出（例如 `?? docs/featuremap/README.md`）保持普通文本。
 
 ## Driving it with control-piwebui
 
