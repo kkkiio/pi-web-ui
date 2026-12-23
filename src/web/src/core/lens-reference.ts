@@ -18,8 +18,21 @@ export type FileLinesResult =
 const fileName = /(?:\.[\p{L}][\p{L}\d_+-]*|(?:^|[\\/])(?:Dockerfile|Makefile|[jJ]ustfile|Gemfile|Procfile))$/u;
 const range = /^(\d+)(?:[-–](\d+))?$/;
 const locator = /:\d+(?:[-–]\d+)?(?:,\s*\d+(?:[-–]\d+)?)*/g;
-const pathEnd = /[\p{L}\p{N}._+@~/\\-]+$/u;
+const pathEnd = /[\p{L}\p{N}._+~/\\-]+$/u;
 const scheme = /^[a-z][a-z\d+.-]*:/i;
+const plainSegment = /^[\p{L}\p{N}._~+][\p{L}\p{N}._+~-]*$/u;
+const spacedSegment = /^[\p{L}\p{N}._~+](?:[\p{L}\p{N}._+~ -]*[\p{L}\p{N}._+~-])?$/u;
+
+function isPathShape(path: string, inlineCode: boolean): boolean {
+  const spaced = /\s/.test(path);
+  if (spaced && (!inlineCode || !/[\\/]/.test(path))) return false;
+  const absolute = /^[\\/]/.test(path);
+  const segments = path.split(/[\\/]/);
+  if (absolute) segments.shift();
+  if (!segments.length) return false;
+  if (!spaced) return segments.every((part) => plainSegment.test(part));
+  return segments.every((part, index) => (index === 0 && !absolute ? plainSegment : spacedSegment).test(part));
+}
 
 /**
  * Find file references in visible assistant text, retaining offsets for its original formatting.
@@ -37,9 +50,10 @@ export function lensSpans(text: string, inlineCode = false): LensSpan[] {
     const next = text[at + match[0].length];
     if (
       !fileName.test(path) ||
+      !isPathShape(path, inlineCode) ||
       path.startsWith("//") ||
       scheme.test(path) ||
-      (!explicit && boundary && /[:/#?=&]/.test(boundary)) ||
+      (!explicit && boundary && /[:/#?=&@]/.test(boundary)) ||
       (next && /[\p{L}\p{N}_\-–/]/u.test(next))
     )
       continue;
@@ -63,6 +77,7 @@ export function lensSpans(text: string, inlineCode = false): LensSpan[] {
     !/[:\n`<>]/.test(text) &&
     !text.trim().endsWith("/") &&
     fileName.test(text.trim()) &&
+    isPathShape(text.trim(), true) &&
     !text.trim().startsWith("//")
   ) {
     spans.push({ from: 0, to: text.length, reference: { path: text.trim(), first: 1, last: 1 } });

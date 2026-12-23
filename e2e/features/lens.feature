@@ -21,6 +21,7 @@ Feature: Lens file references
     And the external file link opens at its cited line
     And missing files and stale line numbers have a status
     And citations without file extensions remain ordinary text
+    And git output and identifiers remain ordinary text
     And special filenames remain citations
 
   Scenario: Use Lens by keyboard and touch

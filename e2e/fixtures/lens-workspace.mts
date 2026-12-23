@@ -30,6 +30,8 @@ export function prepareLensWorkspace(cwd: string) {
       return `SELECT ${line};`;
     }).join("\n"),
   );
+  mkdirSync(path.join(cwd, "docs"), { recursive: true });
+  writeFileSync(path.join(cwd, "docs/my notes.md"), "# Notes\nSpaced path citation\n");
   writeFileSync(path.join(cwd, "src/parser"), "extensionless parser helper\n");
   writeFileSync(path.join(cwd, "Makefile"), "test:\n\tprintf special-make\n");
   writeFileSync(path.join(cwd, "justfile"), "test:\n    printf special-just\n");

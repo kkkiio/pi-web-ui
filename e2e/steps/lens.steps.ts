@@ -95,6 +95,7 @@ Then("the other local citation forms open their referenced positions", async ({ 
     ["src/parser.ts:17–23", 17, 23],
     ["Parser range", 42, 48],
     ["config.ts:3", 3, 3],
+    ["docs/my notes.md:2", 2, 2],
   ] as const) {
     await citation(page, label).click();
     await expect(contents(page).locator(`[data-line='${first}'][data-highlighted]`)).toBeInViewport();
@@ -135,6 +136,18 @@ Then("the external file link opens at its cited line", async ({ page }) => {
 
 Then("citations without file extensions remain ordinary text", async ({ page }) => {
   for (const label of ["src/parser:42", "bin/helper:8", "src/parser"]) {
+    await expect(page.getByText(label, { exact: true })).toBeVisible();
+    await expect(citation(page, label)).toHaveCount(0);
+  }
+});
+
+Then("git output and identifiers remain ordinary text", async ({ page }) => {
+  for (const label of [
+    "@jobs.serialized",
+    "M .gitignore",
+    "?? docs/featuremap/README.md",
+    "git diff docs/my notes.md",
+  ]) {
     await expect(page.getByText(label, { exact: true })).toBeVisible();
     await expect(citation(page, label)).toHaveCount(0);
   }
