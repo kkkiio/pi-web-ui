@@ -363,7 +363,10 @@ export const CodeBlockContent = ({
   const rawTokens = useMemo(() => createRawTokens(code), [code]);
 
   // Synchronous cache lookup — avoids setState in effect for cached results
-  const syncTokens = useMemo(() => highlightCode(code, language) ?? rawTokens, [code, language, rawTokens]);
+  const syncTokens = useMemo(
+    () => tokensCache.get(getTokensCacheKey(code, language)) ?? rawTokens,
+    [code, language, rawTokens],
+  );
 
   // Async highlighting result (populated after shiki loads)
   const [asyncTokens, setAsyncTokens] = useState<TokenizedCode | null>(null);
@@ -378,16 +381,18 @@ export const CodeBlockContent = ({
   useEffect(() => {
     let cancelled = false;
 
-    highlightCode(code, language, (result) => {
+    if (syncTokens !== rawTokens) return;
+    const cached = highlightCode(code, language, (result) => {
       if (!cancelled) {
         setAsyncTokens(result);
       }
     });
+    if (cached) setAsyncTokens(cached);
 
     return () => {
       cancelled = true;
     };
-  }, [code, language]);
+  }, [code, language, rawTokens, syncTokens]);
 
   const tokenized = asyncTokens ?? syncTokens;
 
