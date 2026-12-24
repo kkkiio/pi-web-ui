@@ -312,3 +312,92 @@
 :root:is([data-palette="solarized-light"], .dark) .message-markdown [data-streamdown="code-block-body"] pre {
   background: transparent;
 }
+
+@font-face {
+  font-family: "Geist";
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("https://cdn.jsdelivr.net/npm/@fontsource-variable/geist@5.3.1/files/geist-latin-wght-normal.woff2")
+    format("woff2");
+}
+
+@font-face {
+  font-family: "Geist Mono";
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("https://cdn.jsdelivr.net/npm/@fontsource-variable/geist-mono@5.3.1/files/geist-mono-latin-wght-normal.woff2")
+    format("woff2");
+}
+
+.dil-root {
+  font-family: "Geist", "PingFang SC", system-ui, sans-serif;
+  font-size: 1rem;
+  line-height: 1.75rem;
+  container-type: inline-size;
+  --secondary: color-mix(in oklab, var(--muted) 68%, var(--background));
+}
+
+.dil-root :is(code, pre, .font-mono) {
+  font-family: "Geist Mono", var(--font-mono);
+}
+
+.dil-root .font-semibold {
+  font-weight: 550;
+}
+
+.dil-root > h2 {
+  font-size: 1.3125rem;
+  line-height: 2rem;
+}
+
+.dil-root > h3 {
+  font-size: 1.125rem;
+  line-height: 1.75rem;
+}
+
+.dil-root [data-dil-layout] > .font-semibold:where(div) {
+  font-size: 0.9375rem;
+}
+
+.dil-root [data-dil-layout="box"] {
+  line-height: 1.5;
+}
+
+.dil-root [data-dil-layout="box"].border-border {
+  border-color: color-mix(in oklab, var(--border) 72%, transparent);
+}
+
+.dil-root [data-dil-layout="box"]:is(.rounded-xl, .rounded-2xl) {
+  border-radius: var(--radius);
+}
+
+.dil-root [data-dil-layout] > span.rounded-full.bg-muted {
+  font-size: 0.8125rem;
+  padding: 0.125rem 0.4375rem;
+  border: 0;
+  border-radius: 0.3rem;
+  line-height: 1.5;
+  --color-emerald-600: color-mix(in oklab, var(--foreground) 60%, #008979);
+  --color-amber-600: color-mix(in oklab, var(--foreground) 60%, #bc7418);
+  --color-sky-600: color-mix(in oklab, var(--foreground) 60%, #287fb6);
+  --color-emerald-400: color-mix(in oklab, var(--foreground) 60%, #34d399);
+  --color-amber-400: color-mix(in oklab, var(--foreground) 60%, #fbbf24);
+  --color-sky-400: color-mix(in oklab, var(--foreground) 60%, #38bdf8);
+}
+
+.dil-root [data-dil-layout="box"] > .text-xs.text-muted-foreground {
+  font-size: 0.875rem;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.dil-root [data-dil-layout="grid"]:has(> [data-dil-layout="box"].bg-secondary > .text-xs.text-muted-foreground) {
+  & > [data-dil-layout="box"].bg-secondary {
+    border-radius: 0.375rem;
+    padding: 0.625rem 0.75rem !important;
+  }
+
+  @container (width < 40rem) {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)) !important;
+  }
+}
