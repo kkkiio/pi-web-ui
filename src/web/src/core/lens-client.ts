@@ -16,6 +16,7 @@ const STREAM_DEBOUNCE = 400;
 const QUEUE_FLUSH = 50;
 const MAX_PATH = 4_096;
 const MAX_NOMINEES = 512;
+const MAX_BATCH_PATHS = 256;
 type CachedRequest = { filename: string; result: Promise<FileLinesResult>; expires: number };
 const previews = new Map<string, CachedRequest>();
 const files = new Map<string, CachedRequest>();
@@ -73,30 +74,39 @@ export function resolveLensPaths(paths: ReadonlyArray<string>): Promise<void> {
     resolutionQueue.add(candidate);
     promises.push(promise);
   }
-  if (resolutionQueue.size && queueTimer === undefined) {
-    queueTimer = setTimeout(() => {
-      queueTimer = undefined;
-      void flushResolutionQueue();
-    }, QUEUE_FLUSH);
-  }
+  if (resolutionQueue.size) scheduleResolutionFlush();
   return Promise.all(promises).then(() => undefined);
 }
 
-async function flushResolutionQueue() {
-  const batch = [...resolutionQueue];
-  resolutionQueue.clear();
-  const settle = () => {
-    for (const candidate of batch) {
-      const pending = pendingPaths.get(candidate);
-      if (pending) {
-        pendingPaths.delete(candidate);
-        pending.resolve();
-      }
+function scheduleResolutionFlush() {
+  if (queueTimer !== undefined) return;
+  queueTimer = setTimeout(() => {
+    queueTimer = undefined;
+    void flushResolutionQueue();
+  }, QUEUE_FLUSH);
+}
+
+function settlePending(candidates: Iterable<string>) {
+  for (const candidate of candidates) {
+    const pending = pendingPaths.get(candidate);
+    if (pending) {
+      pendingPaths.delete(candidate);
+      pending.resolve();
     }
-  };
+  }
+}
+
+async function flushResolutionQueue() {
+  const batch: string[] = [];
+  for (const candidate of resolutionQueue) {
+    if (batch.length >= MAX_BATCH_PATHS) break;
+    batch.push(candidate);
+  }
+  for (const candidate of batch) resolutionQueue.delete(candidate);
   const { connection, send } = usePiWebUiStore.getState();
   if (connection !== "connected") {
-    settle();
+    settlePending([...batch, ...resolutionQueue]);
+    resolutionQueue.clear();
     return;
   }
   try {
@@ -110,7 +120,8 @@ async function flushResolutionQueue() {
     for (const listener of resolutionListeners) listener();
   } catch {
   } finally {
-    settle();
+    settlePending(batch);
+    if (resolutionQueue.size) scheduleResolutionFlush();
   }
 }
 
@@ -135,6 +146,7 @@ usePiWebUiStore.subscribe((next, previous) => {
     files.clear();
     choices.clear();
     resolutions.clear();
+    settlePending(resolutionQueue);
     resolutionQueue.clear();
     nominees = new Set();
   }
