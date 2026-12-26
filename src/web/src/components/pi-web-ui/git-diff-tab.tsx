@@ -485,16 +485,10 @@ function ReviewFile({
               setSelection(null);
             }}
             onKeyDown={(event) => {
-              if (event.nativeEvent.isComposing) return;
-              if (event.key === "Escape") {
-                event.stopPropagation();
-                setComment("");
-                setSelection(null);
-              }
-              if (event.key === "Enter" && !event.shiftKey) {
-                event.preventDefault();
-                event.currentTarget.requestSubmit();
-              }
+              if (event.key !== "Escape") return;
+              event.stopPropagation();
+              setComment("");
+              setSelection(null);
             }}
           >
             <label className="block text-xs" htmlFor={commentId}>
@@ -503,6 +497,13 @@ function ReviewFile({
                 className="mt-1 min-h-16 resize-y bg-background text-sm"
                 id={commentId}
                 onChange={(event) => setComment(event.currentTarget.value)}
+                onKeyDown={(event) => {
+                  if (event.nativeEvent.isComposing) return;
+                  if (event.key === "Enter" && !event.shiftKey) {
+                    event.preventDefault();
+                    event.currentTarget.form?.requestSubmit();
+                  }
+                }}
                 value={comment}
               />
             </label>
