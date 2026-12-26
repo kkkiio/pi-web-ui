@@ -28,6 +28,7 @@ type PendingPaths = { resolve: () => void; promise: Promise<void> };
 const resolutions = new Map<string, { value: LensResolution; expires: number }>();
 const pendingPaths = new Map<string, PendingPaths>();
 const resolutionQueue = new Set<string>();
+const pathRevisions = new Map<string, number>();
 const resolutionListeners = new Set<() => void>();
 let queueTimer: ReturnType<typeof setTimeout> | undefined;
 let nominees = new Set<string>();
@@ -75,6 +76,8 @@ export function resolveLensPaths(paths: ReadonlyArray<string>, options: { refres
     const promise = new Promise<void>((resolve) => {
       settle = resolve;
     });
+    if (pathRevisions.size >= 2048) pathRevisions.delete(pathRevisions.keys().next().value ?? "");
+    pathRevisions.set(candidate, (pathRevisions.get(candidate) ?? 0) + 1);
     pendingPaths.set(candidate, { resolve: settle, promise });
     resolutionQueue.add(candidate);
     promises.push(promise);
@@ -179,7 +182,10 @@ usePiWebUiStore.subscribe((next, previous) => {
       clearTimeout(nomineeTimer);
       nomineeTimer = undefined;
     }
-    const paths = [...nominees];
+    const staleMissing = [...resolutions]
+      .filter(([, entry]) => entry.value === "missing")
+      .map(([candidate]) => candidate);
+    const paths = [...new Set([...nominees, ...staleMissing])];
     nominees = new Set();
     for (const candidate of paths) resolutions.delete(candidate);
     if (paths.length) void resolveLensPaths(paths, { refresh: true }).catch(() => {});
