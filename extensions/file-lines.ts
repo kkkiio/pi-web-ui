@@ -129,6 +129,8 @@ export async function resolveSessionFile(cwd: string, requestedPath: string): Pr
 /**
  * Resolve a batch of references for citation validation.
  * Unknown paths map to "missing" and never fail the whole request.
+ * Passing refresh: true drops the cached Git file index first, so files created
+ * since the last resolution are visible; use it when revalidating a finished reply.
  * Throws "Invalid file reference" when the batch is not a bounded list of path strings.
  */
 export async function resolveFilePaths(
@@ -143,6 +145,10 @@ export async function resolveFilePaths(
     paths.some((value) => typeof value !== "string" || !value || value.length > MAX_PATH_LENGTH || value.includes("\0"))
   ) {
     throw new Error("Invalid file reference");
+  }
+  if (params.refresh === true) {
+    const root = await gitRoot(cwd).catch(() => undefined);
+    if (root) indexes.delete(root);
   }
   const unique = [...new Set(paths)];
   const results = await Promise.all(

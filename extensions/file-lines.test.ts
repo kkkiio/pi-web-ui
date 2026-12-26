@@ -187,6 +187,19 @@ describe("resolveFilePaths", () => {
     );
   });
 
+  it("sees newly created bare filenames when asked to refresh", async (t) => {
+    t.assert.equal((await resolveSessionFile(workspace, "fresh.md")).kind, "missing");
+    writeFileSync(path.join(workspace, "fresh.md"), "fresh\n");
+    try {
+      const stale = await resolveFilePaths(workspace, { paths: ["fresh.md"] });
+      t.assert.equal(stale["fresh.md"].kind, "missing");
+      const refreshed = await resolveFilePaths(workspace, { paths: ["fresh.md"], refresh: true });
+      t.assert.equal(refreshed["fresh.md"].kind, "file");
+    } finally {
+      execFileSync("rm", [path.join(workspace, "fresh.md")]);
+    }
+  });
+
   it("keeps the batch usable outside a Git project", async (t) => {
     const result = await resolveFilePaths(external, { paths: ["notes.txt"] });
     t.assert.equal(result["notes.txt"].kind, "missing");

@@ -33,6 +33,7 @@ let queueTimer: ReturnType<typeof setTimeout> | undefined;
 let nominees = new Set<string>();
 let nomineeTimer: ReturnType<typeof setTimeout> | undefined;
 let resolutionGeneration = 0;
+let refreshQueued = false;
 
 export function subscribeLensResolutions(listener: () => void): () => void {
   resolutionListeners.add(listener);
@@ -54,10 +55,13 @@ export function getLensResolutionView(): ReadonlyMap<string, LensResolution> {
  * Ask Pi which of the nominated paths point at real files.
  * Requests coalesce into batches, share in-flight promises, and recent answers are reused.
  * Paths Pi cannot answer for stay unresolved so a later interaction retries them.
+ * A refresh call drops remembered answers and in-flight merges for its paths, so the
+ * server also rebuilds its Git file index; use it when a reply just finished streaming.
  */
-export function resolveLensPaths(paths: ReadonlyArray<string>): Promise<void> {
+export function resolveLensPaths(paths: ReadonlyArray<string>, options: { refresh?: boolean } = {}): Promise<void> {
   const now = Date.now();
   const promises: Promise<void>[] = [];
+  if (options.refresh) settlePending(paths);
   for (const candidate of paths) {
     if (!candidate || candidate.length > MAX_PATH) continue;
     const cached = resolutions.get(candidate);
@@ -75,6 +79,7 @@ export function resolveLensPaths(paths: ReadonlyArray<string>): Promise<void> {
     resolutionQueue.add(candidate);
     promises.push(promise);
   }
+  if (options.refresh) refreshQueued = true;
   if (resolutionQueue.size) scheduleResolutionFlush();
   return Promise.all(promises).then(() => undefined);
 }
@@ -111,8 +116,10 @@ async function flushResolutionQueue() {
     return;
   }
   const generation = resolutionGeneration;
+  const refresh = refreshQueued;
+  refreshQueued = false;
   try {
-    const result = (await send("resolve_file_paths", { paths: batch })) as Record<string, { kind?: unknown }>;
+    const result = (await send("resolve_file_paths", { paths: batch, refresh })) as Record<string, { kind?: unknown }>;
     if (generation !== resolutionGeneration) {
       for (const candidate of batch) resolutionQueue.add(candidate);
     } else {
@@ -175,7 +182,7 @@ usePiWebUiStore.subscribe((next, previous) => {
     const paths = [...nominees];
     nominees = new Set();
     for (const candidate of paths) resolutions.delete(candidate);
-    if (paths.length) void resolveLensPaths(paths).catch(() => {});
+    if (paths.length) void resolveLensPaths(paths, { refresh: true }).catch(() => {});
   }
 });
 
