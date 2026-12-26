@@ -12,12 +12,6 @@ check:
 test:
     npm test
 
-# What CI proves, minus the browser: check + test + build.
-verify:
-    just check
-    just test
-    just build
-
 build:
     npm run build:web
 

@@ -1,59 +1,59 @@
-# PRD: Edit Message
+# Edit Message
 
-## Problem Statement
+点用户消息上的 Edit，消息在原地变成编辑框；保存后回退到这条消息之前并重新发送修改后的内容。
 
-在与 Coding Agent 协作时，用户经常在发送消息后立即发现错别字、表述不清或遗漏了关键约束；或者看到模型第一轮走偏后，希望直接修改上一条 prompt 重新发送，而不是在已经走偏的上下文后面继续打补丁。
+## Sub-features
 
-## Solution
+- `edit-inline` 每条用户消息的操作栏提供 Edit。点击后原消息在原地变成文本框，初始值为原消息，附带 Cancel 与 Save & Send；底部输入框草稿不受影响。
+- `edit-shortcuts` 编辑框内按 Enter 触发 Save & Send，Shift+Enter 换行，Esc 取消编辑并恢复原消息。
+- `edit-rewind` 提交时先通过 `navigate_tree` 回退到这条消息之前，确认导航成功后再发送新文本。旧回复从对话移除，新回复按正常流式事件追加。
+- `edit-availability` 未通过 `/webui` 捕获命令上下文、agent 正在流式生成，或消息是命令消息时，Edit 按钮禁用；不可用时悬停提示原因。
 
-在 Pi Web UI 的用户消息上提供行内 **Edit Message（编辑消息）** 功能。用户点击铅笔图标后，消息在原地变为可编辑文本框；修改后点击 **Save & Send**（或按 `Enter`），自动通过 `navigate_tree` 回退到该消息之前的位置并重新发送修改后的 prompt。
+## How to get to it (user POV)
 
-## User Stories
+- 在用户消息右侧操作栏点 Edit（铅笔图标），消息原地变成编辑框。
+- 修改后点 Save & Send 或按 Enter；按 Shift+Enter 换行，按 Esc 或点 Cancel 放弃。
+- 提交后旧回复消失，从原位置开始生成新回复；底部草稿保持原样。
 
-1. 作为 Pi Web UI 用户，我希望在聊天界面点击任何一条我发送过的消息旁的编辑按钮（`Edit`），快速修改手快写错的错别字或补充约束。
-2. 作为 Pi Web UI 用户，我希望点击编辑后消息文本在**原地变成可编辑的文本框**（提供 `Cancel` 和 `Save & Send`），而不是把文字塞回页面底部的主输入框，这样上下文位置直观且不会覆盖底部草稿。
-3. 作为 Pi Web UI 用户，我希望提交编辑后从该消息原本的位置重新发起对话，截断当前视图中该消息之后的旧回复并开始新的流式生成。
-4. 作为 Pi Web UI 用户，我希望每条用户消息上始终显示编辑按钮；当未通过 `/webui` 捕获命令上下文导致功能不可用时，按钮置灰并 hover 提示原因（`"Run /webui in terminal to enable editing"`）。
-5. 作为 Pi Web UI 用户，当 agent 正在生成回复（streaming）时，编辑按钮应禁用，避免在流式输出中途产生竞态。
+## Driving it with control-piwebui
 
-## Implementation Decisions
+按 [control-piwebui README](../../e2e/control/README.md) 准备环境。从仓库根目录在同一 shell 中运行。
 
-### 行内编辑交互（Inline Edit）
+```bash
+em_browser() { control-piwebui browser "$@"; }
+em_proof() {
+  em_browser snapshot --path "artifacts/edit-message/$1.txt"
+  em_browser screenshot --path "artifacts/edit-message/$1.png"
+}
+control-piwebui launch --fixture edit-history
+em_browser open
+em_browser wait --text connected --exact
+em_browser fill --role textbox --name "Message Pi" --value "original question"
+em_browser click --role button --name Submit --exact
+control-piwebui agent wait-idle
+em_browser wait --text "Old branch done"
+em_browser fill --role textbox --name "Message Pi" --value "kept draft"
+em_browser click --role button --name "Edit message"
+em_browser wait --role button --name "Save & Send"
+em_proof inline-editor-draft-kept
+em_browser fill --role textbox --name "Edit message" --value "edited question"
+em_browser click --role button --name "Save & Send"
+em_browser wait --text "New branch reply"
+control-piwebui agent wait-idle
+em_proof after-save-new-branch
+em_browser count --role button --name "Edit message" --expect 1
+control-piwebui stop --purge
+```
 
-- 点击用户消息操作栏的铅笔图标（`PencilIcon`）进入行内编辑态。
-- 原消息气泡替换为自适应高度的 `textarea`，初始值为原消息文本，自动聚焦并将光标置于末尾。
-- 快捷键：
-  - `Enter`（不含 `Shift`）：触发 `Save & Send`
-  - `Shift+Enter`：换行
-  - `Escape`：取消编辑，恢复原消息展示
-- 操作按钮：`Cancel`（次要按钮）与 `Save & Send`（主按钮，提交中显示 `Saving...`）。
+确认 `inline-editor-draft-kept` 中消息原地变成编辑框，底部草稿仍是 `kept draft`；`after-save-new-branch` 中旧分支回答消失，只剩 `edited question` 与 `New branch reply`，草稿未丢。
 
-### 两步协议
+其余路径用 `npm run e2e -- edit-message.feature` 覆盖：未激活 `/webui` 时的禁用提示、流式期间禁用、取消导航与刷新后保持。
 
-编辑提交使用两步 WebSocket 协议：
+## Gotchas
 
-1. `navigate_tree` — 将 session 定位到目标用户消息之前的位置（`entryId`）。
-2. `prompt` — 导航成功确认后，立即发送编辑后的新文本。
-
-若第 1 步导航失败，则在行内展示错误提示，不发送 `prompt`。
-
-### `navigateTree` 获取方式
-
-`navigateTree` 仅在 Pi 的 `ExtensionCommandContext` 中可用。Pi Web UI 在 `/webui` 命令 handler 中捕获 `latestExecuteCtx` 供 WebSocket handler 使用。详见 `docs/adr/0003-navigate-tree-via-captured-command-context.md`。
-
-### UI 状态同步
-
-导航完成后，前端刷新当前会话分支条目（`getBranch()`），清除该消息之后的旧分支残留条目，随后通过正常的流式事件增量追加新回复。
-
-## Out of Scope
-
-- 不支持编辑 assistant、tool 或 system 消息
-- 不暴露独立的 Session Tree Sidebar 或 Branch/Continue 按钮（保持单会话主界面极简）
-- 导航前后不弹窗二次确认
-
-## Acceptance Criteria
-
-1. 用户消息 hover 操作栏显示 Copy 和 Edit（铅笔图标）按钮。
-2. 点击 Edit 后在消息原地展开 `textarea` 及 `Cancel` / `Save & Send` 按钮，不影响底部主输入框草稿。
-3. 修改文本并点击 `Save & Send`（或按 `Enter`）后，回退到该消息位置并发送新消息，后续旧消息从当前对话流移除。
-4. 未执行 `/webui` 时，Edit 按钮置灰且 tooltip 提示 `"Run /webui in terminal to enable editing"`。
+- 只能编辑用户消息，assistant、tool 与 system 消息不可编辑。
+- 命令消息（例如 `/plan Offline export`）的 Edit 按钮置灰。
+- 底部输入框草稿不会被编辑内容替换，也不会在提交后被清空。
+- 导航失败时保留原对话、编辑框与草稿，只显示错误提示，不发送新消息。
+- 不弹二次确认，也不提供独立的 Session Tree Sidebar 或 Branch / Continue 按钮。
+- 使用中文输入法选词时按 Enter 不会提交；`navigateTree` 的获取方式见 `docs/adr/0003-navigate-tree-via-captured-command-context.md`。

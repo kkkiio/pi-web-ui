@@ -8,14 +8,14 @@
 
 - 输入 `/` 可选择 `/plan`、`/model`、`/diff`、`/settings`、`/compact`、`/export`、`/stats`、`/expand` 或 `/collapse`。继续输入可按命令名前缀筛选。
 - 选择 [Plan](./plan.md) 后，输入框内出现 Plan 标签。点 × 或在正文开头按 Backspace 可以移除标签，保留主题文字。
-- 选中助手回复、思考或工具输出中的一段文字。点击带加号的对话气泡（Add to Chat）可直接引用。点击笔记图标（Add note）可先写批注。
-- 引用与批注出现在正文上方的同一张附件卡片里。点铅笔可修改批注，点 × 可移除整张卡片。规划文档的引用显示文档标题和章节，悬停可看完整来源。
+- 选中助手回复、思考或工具输出中的一段文字。点击 Add to Chat 可直接引用。点击 Add note 可先写批注；在批注框按 Enter 添加，Shift+Enter 换行。
+- 引用与批注出现在正文上方的同一张附件卡片里。点 Edit 可修改批注，按 Enter 保存修改；点 Remove 可移除整张卡片。规划文档的引用显示文档标题和章节，悬停可看完整来源。
 
 发送后，对话中每段引用显示为一组 `<quote>`。其中 `<source>` 标明来源，`<text>` 保留原文，有批注时还会显示 `<note>`。输入框中的正文单独显示在引用之后。
 
 ## How to get to it (user POV)
 
-在 Message Pi 输入 `/pl`，按 Tab 选中 Plan。填写主题，按 Enter 发送。在回复中选中文字，点击 Add note，写完后点 Add to Chat。继续在输入框写正文，确认后一起发送。
+在 Message Pi 输入 `/pl`，按 Tab 选中 Plan。填写主题，按 Enter 发送。在回复中选中文字，点击 Add note，写完后点 Add to Chat 或按 Enter。继续在输入框写正文，确认后一起发送。
 
 ## Driving it with control-piwebui
 
@@ -28,12 +28,14 @@ control-piwebui browser open
 control-piwebui browser wait --text connected --exact
 control-piwebui browser fill --role textbox --name "Message Pi" --value "/"
 control-piwebui browser wait --role listbox --name "Slash commands"
-control-piwebui browser screenshot --path artifacts/composer/menu.png
+control-piwebui browser screenshot --path artifacts/composer/slash-menu.png
 control-piwebui browser press --key Tab
 control-piwebui browser wait --role button --name "Remove Plan command"
+control-piwebui browser screenshot --path artifacts/composer/plan-command-tag.png
 control-piwebui browser fill --role textbox --name "Message Pi" --value "Offline export"
 control-piwebui browser press --key Enter
 control-piwebui browser wait --text "Export selected files."
+control-piwebui browser screenshot --path artifacts/composer/plan-created.png
 control-piwebui stop --purge
 ```
 

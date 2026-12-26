@@ -39,6 +39,11 @@ Browser (each command drives the run's single tracked page over CDP):
   control-piwebui browser count  --role <role> --name <name> [--exact] [--expect <n>]
                                   prints count; exit 1 unless it matches --expect
                                   (default expect: at least one)
+  control-piwebui browser viewport --width <px> --height <px>
+  control-piwebui browser drag   --role <role> --name <name> --dx <px> [--dy <px>]
+                                  drag from the element centre (e.g. a resize handle)
+  click/hover/fill/wait/count/drag also accept --selector <css> instead of --role/--name
+                                  for elements without a role/name pair (e.g. diff lines)
   control-piwebui browser snapshot  [--path <file>]        ARIA snapshot, printed and saved
   control-piwebui browser screenshot [--path <file>] [--full-page]
 

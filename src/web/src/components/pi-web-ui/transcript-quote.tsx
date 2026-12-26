@@ -43,15 +43,15 @@ function quoteSource(node: Node | null) {
 export function AddToChatButton({ disabled, onClick }: { disabled?: boolean; onClick?: () => void }) {
   return (
     <Button
-      aria-label="Add to Chat"
       variant={onClick ? "ghost" : "default"}
       title="Add to Chat"
       disabled={disabled}
       type={onClick ? "button" : "submit"}
-      size="icon-sm"
+      size="sm"
       onClick={onClick}
     >
       <MessageSquarePlusIcon />
+      Add to Chat
     </Button>
   );
 }
@@ -121,7 +121,7 @@ export function TranscriptQuoteAction({
               ? [start.dataset.quoteSource || "Transcript", section].filter(Boolean).join(" · ")
               : "Transcript",
         },
-        left: Math.max(8, Math.min(rect.left, window.innerWidth - 120)),
+        left: Math.max(8, Math.min(rect.left, window.innerWidth - 220)),
         top: Math.max(8, Math.min(rect.bottom + 8, window.innerHeight - 48)),
       });
     };
@@ -174,6 +174,13 @@ export function TranscriptQuoteAction({
               placeholder="Write a note…"
               value={note.comment ?? ""}
               onChange={(e) => setNote({ ...note, comment: e.target.value })}
+              onKeyDown={(e) => {
+                if (e.nativeEvent.isComposing) return;
+                if (e.key === "Enter" && !e.shiftKey) {
+                  e.preventDefault();
+                  e.currentTarget.form?.requestSubmit();
+                }
+              }}
             />
             <div className="flex items-center justify-end gap-2">
               <Button type="button" variant="ghost" size="sm" onClick={() => setNote(undefined)}>
@@ -197,7 +204,7 @@ export function TranscriptQuoteAction({
   }
   return createPortal(
     <div
-      className="fixed z-50 flex overflow-hidden rounded-xl bg-popover shadow-md ring-1 ring-border [&>button]:rounded-none [&>button]:focus-visible:ring-inset [&>button:not(:only-child)]:size-9 [&>button+button]:border-l"
+      className="fixed z-50 flex overflow-hidden rounded-xl bg-popover shadow-md ring-1 ring-border [&>button]:rounded-none [&>button]:focus-visible:ring-inset [&>button+button]:border-l"
       style={{ left: selection.left, top: selection.top }}
       onPointerDown={(event) => event.preventDefault()}
     >
@@ -209,15 +216,9 @@ export function TranscriptQuoteAction({
       ) : (
         <>
           <AddToChatButton onClick={() => pick(false)} />
-          <Button
-            type="button"
-            size="icon-sm"
-            variant="ghost"
-            aria-label="Add note"
-            title="Add note"
-            onClick={() => pick(true)}
-          >
+          <Button type="button" size="sm" variant="ghost" title="Add note" onClick={() => pick(true)}>
             <NotebookPenIcon />
+            Add note
           </Button>
         </>
       )}
@@ -263,7 +264,13 @@ export function TranscriptQuotePreview({
                   className="mt-1 min-h-8 text-xs"
                   onChange={(event) => onEdit(quote.id, event.currentTarget.value)}
                   onKeyDown={(event) => {
+                    if (event.nativeEvent.isComposing) return;
                     if (event.key === "Escape") {
+                      event.stopPropagation();
+                      setEditingId(null);
+                    }
+                    if (event.key === "Enter" && !event.shiftKey) {
+                      event.preventDefault();
                       event.stopPropagation();
                       setEditingId(null);
                     }
@@ -274,26 +281,34 @@ export function TranscriptQuotePreview({
                 <p className="mt-1 whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{quote.comment}</p>
               ))}
           </div>
-          {quote.comment !== undefined && (
-            <button
-              aria-label={
-                editingId === quote.id ? "Done editing comment" : `Edit comment on ${quote.preview ?? quote.source}`
-              }
-              className="self-start rounded p-1 hover:bg-muted"
-              onClick={() => setEditingId((id) => (id === quote.id ? null : quote.id))}
+          <div className="flex shrink-0 flex-col items-start gap-1">
+            {quote.comment !== undefined && (
+              <Button
+                aria-label={
+                  editingId === quote.id ? "Done editing comment" : `Edit comment on ${quote.preview ?? quote.source}`
+                }
+                className="-mt-1 h-6 px-1.5"
+                onClick={() => setEditingId((id) => (id === quote.id ? null : quote.id))}
+                size="xs"
+                type="button"
+                variant="ghost"
+              >
+                {editingId === quote.id ? <CheckIcon /> : <PencilIcon />}
+                {editingId === quote.id ? "Done" : "Edit"}
+              </Button>
+            )}
+            <Button
+              aria-label="Remove quote"
+              className="-mt-1 h-6 px-1.5"
+              onClick={() => onRemove(quote.id)}
+              size="xs"
               type="button"
+              variant="ghost"
             >
-              {editingId === quote.id ? <CheckIcon className="size-3" /> : <PencilIcon className="size-3" />}
-            </button>
-          )}
-          <button
-            aria-label="Remove quote"
-            className="self-start rounded p-1 hover:bg-muted"
-            onClick={() => onRemove(quote.id)}
-            type="button"
-          >
-            <XIcon className="size-4" />
-          </button>
+              <XIcon />
+              Remove
+            </Button>
+          </div>
         </div>
       ))}
     </div>

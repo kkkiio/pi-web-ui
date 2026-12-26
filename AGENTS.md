@@ -23,9 +23,12 @@
 │   │   ├── 0013-explicit-webui-session-activation.md   # Activation boundary before/after /webui
 │   │   └── 0014-web-ui-test-storyboard.md              # Storyboard previews for web E2E scenarios (local)
 │   ├── featuremap/
-│   │   ├── columns-layout.md        # Single-column default + on-demand two-column layout
+│   │   ├── composer.md              # Composer, slash commands, quotes and notes
 │   │   ├── edit-message.md          # Inline edit user message + Save & Send
-│   │   └── right-panel.md           # Right panel (Git Diff + line Comment, Side Chat)
+│   │   ├── git-diff.md              # Single-column layout, Git Diff + line Comment
+│   │   ├── lens.md                  # Code reference preview and file viewer
+│   │   ├── plan.md                  # Plan brief, comments and approval
+│   │   └── question-answer.md       # Ask and answer cards
 │   ├── configuration.md         # Environment variables, settings.json, and security reference
 │   └── images/                  # Screenshots for README
 ├── extensions/

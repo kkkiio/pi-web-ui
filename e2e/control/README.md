@@ -33,6 +33,6 @@ control-piwebui stop
 
 ## 验证和取证
 
-按 [Feature Map](../../docs/featuremap/) 中的用户操作逐步验证。用 `browser snapshot` 查看角色和可访问名称，重名时使用 `--exact`。用 `browser wait` 等待可见结果，配对保存动作前后的快照和截图。用 `transcript --json` 核对消息和条目 ID。
+按 [Feature Map](../../docs/featuremap/) 中的用户操作逐步验证。用 `browser snapshot` 查看角色和可访问名称，重名时使用 `--exact`。没有角色/名称的元素（例如 Diff 行）用 `--selector <css>` 定位。用 `browser wait` 等待可见结果，配对保存动作前后的快照和截图。用 `browser drag` 拖拽分隔线、用 `browser viewport` 切换移动端尺寸。用 `transcript --json` 核对消息和条目 ID。
 
 用 `control-piwebui --help` 查看完整命令。交互验证和 Playwright BDD 各自报告覆盖的路径，未验证的入口单独注明。

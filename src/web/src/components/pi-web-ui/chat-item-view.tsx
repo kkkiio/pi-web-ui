@@ -239,10 +239,10 @@ export function ChatItemView({
             <DropdownMenuItem
               aria-label="Add to Chat"
               title="Add to Chat"
-              className="w-fit"
               onSelect={() => onQuote({ id: nanoid(), source: "Assistant", text: item.text })}
             >
               <MessageSquarePlusIcon />
+              Add to Chat
             </DropdownMenuItem>
             <DropdownMenuItem
               title="Copy as Markdown"
@@ -250,6 +250,7 @@ export function ChatItemView({
               onSelect={() => void onCopy(item.text)}
             >
               <CopyIcon />
+              Copy as Markdown
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
