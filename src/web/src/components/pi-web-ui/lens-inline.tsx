@@ -1,10 +1,23 @@
 import type { DilInlineCodeProps, DilLinkProps, DilTextNodeProps } from "@kkkiio/dil-react";
 import { ArrowUpRightIcon, Loader2Icon } from "lucide-react";
 import { Popover } from "radix-ui";
-import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
+import { Fragment, type ReactNode, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
-import { getFileLines, openLensFile, rememberLensChoice } from "../../core/lens-client";
-import { type FileLinesResult, type LensReference, lensDestination, lensSpans } from "../../core/lens-reference";
+import {
+  getFileLines,
+  getLensResolutionView,
+  openLensFile,
+  rememberLensChoice,
+  resolveLensPaths,
+  subscribeLensResolutions,
+} from "../../core/lens-client";
+import {
+  type FileLinesResult,
+  type LensCandidate,
+  type LensReference,
+  lensDestination,
+  lensNominations,
+} from "../../core/lens-reference";
 import { usePiWebUiStore } from "../../core/store";
 import { LensCode } from "./lens-code";
 
@@ -12,12 +25,12 @@ let dismissActivePreview: (() => void) | undefined;
 
 /** Enhance file references in prose after the answer finishes streaming. */
 export function LensText({ value }: DilTextNodeProps) {
-  return renderReferences(value, false);
+  return <LensReferences value={value} code={false} />;
 }
 
 /** Recognize paths and bare filenames in inline code. */
 export function LensInlineCode({ code }: DilInlineCodeProps) {
-  return renderReferences(code, true);
+  return <LensReferences value={code} code />;
 }
 
 /** Preview local Markdown destinations and preserve ordinary links. */
@@ -26,18 +39,42 @@ export function LensMarkdownLink({ url, children, fallback }: DilLinkProps) {
   return reference ? <LensLink reference={reference}>{children}</LensLink> : fallback;
 }
 
-function renderReferences(value: string, code: boolean) {
-  const spans = lensSpans(value, code);
-  if (!spans.length) return value;
+function LensReferences({ value, code }: { value: string; code: boolean }) {
+  const nominations = useMemo(() => lensNominations(value, code), [value, code]);
+  const paths = useMemo(
+    () => [...new Set(nominations.flatMap((nomination) => nomination.candidates.map((c) => c.reference.path)))],
+    [nominations],
+  );
+  const resolutionView = useSyncExternalStore(subscribeLensResolutions, getLensResolutionView, getLensResolutionView);
+  const connection = usePiWebUiStore((state) => state.connection);
+  const winners = useMemo(
+    () =>
+      nominations.map((nomination) => {
+        for (const candidate of nomination.candidates) {
+          const resolution = resolutionView.get(candidate.reference.path);
+          if (resolution === undefined) return null;
+          if (resolution === "file" || resolution === "candidates") return candidate;
+        }
+        return null;
+      }),
+    [nominations, resolutionView],
+  );
+  useEffect(() => {
+    if (connection === "connected" && paths.length) void resolveLensPaths(paths);
+  }, [paths, connection]);
+
+  if (!nominations.length) return value;
+  const resolved = winners.filter((winner): winner is LensCandidate => winner !== null);
+  if (!resolved.length) return value;
   return (
     <>
-      {spans.map(({ from, to, reference }, index) => (
-        <Fragment key={from}>
-          {value.slice(spans[index - 1]?.to ?? 0, from)}
-          <LensLink reference={reference}>{value.slice(from, to)}</LensLink>
+      {resolved.map((candidate, index) => (
+        <Fragment key={candidate.from}>
+          {value.slice(resolved[index - 1]?.to ?? 0, candidate.from)}
+          <LensLink reference={candidate.reference}>{value.slice(candidate.from, candidate.to)}</LensLink>
         </Fragment>
       ))}
-      {value.slice(spans[spans.length - 1].to)}
+      {value.slice(resolved[resolved.length - 1].to)}
     </>
   );
 }

@@ -12,9 +12,153 @@ const FILE_BYTES = 2 * 1024 * 1024;
 const FILE_LINES = 20_000;
 const LINE_BYTES = 8 * 1024;
 const CHUNK_BYTES = 64 * 1024;
+const MAX_RESOLVE_PATHS = 256;
+const MAX_PATH_LENGTH = 4_096;
 const roots = new Map<string, { expires: number; result: Promise<string> }>();
 const indexes = new Map<string, { expires: number; result: Promise<Map<string, string[]>> }>();
 const checkpoints = new Map<string, { version: string; line: number; offset: number }[]>();
+
+export type ResolvedPath =
+  | { kind: "file"; path: string; label: string }
+  | { kind: "candidates"; candidates: { path: string; label: string }[] }
+  | { kind: "missing" }
+  | { kind: "error"; message: string };
+
+function gitRoot(cwd: string): Promise<string> {
+  const now = Date.now();
+  let entry = roots.get(cwd);
+  if (!entry || entry.expires <= now) {
+    if (roots.size >= 32) roots.delete(roots.keys().next().value ?? "");
+    entry = {
+      expires: now + INDEX_TTL,
+      result: git("git", ["rev-parse", "--show-toplevel"], { cwd, timeout: 3_000 }).then(
+        ({ stdout }) => stdout.replace(/\r?\n$/, ""),
+        () => {
+          throw new Error("Lens requires a Git project");
+        },
+      ),
+    };
+    roots.set(cwd, entry);
+  }
+  return entry.result;
+}
+
+function basenameIndex(root: string): Promise<Map<string, string[]>> {
+  const now = Date.now();
+  let index = indexes.get(root);
+  if (!index || index.expires <= now) {
+    if (indexes.size >= 8) indexes.delete(indexes.keys().next().value ?? "");
+    index = {
+      expires: now + INDEX_TTL,
+      result: git("git", ["ls-files", "--cached", "--others", "--exclude-standard", "-z"], {
+        cwd: root,
+        maxBuffer: 16 * 1024 * 1024,
+        timeout: 5_000,
+      }).then(
+        ({ stdout }) => {
+          const files = new Map<string, string[]>();
+          for (const relative of new Set(stdout.split("\0"))) {
+            if (!relative) continue;
+            const name = path.basename(relative);
+            const list = files.get(name) ?? [];
+            list.push(relative);
+            files.set(name, list);
+          }
+          return files;
+        },
+        () => {
+          throw new Error("Use a more specific file path");
+        },
+      ),
+    };
+    indexes.set(root, index);
+  }
+  return index.result;
+}
+
+/**
+ * Resolve one reference against a Git session without reading file contents.
+ * Bare filenames resolve against tracked and unignored files and can return multiple matches.
+ * Paths that do not exist resolve to "missing" instead of throwing.
+ */
+export async function resolveSessionFile(cwd: string, requestedPath: string): Promise<ResolvedPath> {
+  if (typeof requestedPath !== "string" || !requestedPath || requestedPath.includes("\0")) {
+    throw new Error("Invalid file reference");
+  }
+  const root = await gitRoot(cwd);
+  let resolved = requestedPath;
+
+  if (!path.isAbsolute(requestedPath) && !requestedPath.includes("/")) {
+    const paths = (await basenameIndex(root)).get(requestedPath) ?? [];
+    if (paths.length > 100) return { kind: "error", message: "Use a more specific file path" };
+    const matches = await Promise.all(
+      paths.map(async (relative) => {
+        const absolute = path.join(root, relative);
+        return (await stat(absolute).catch(() => null))?.isFile() ? { path: absolute, label: relative } : null;
+      }),
+    );
+    const candidates = matches.filter((value) => value !== null).sort((a, b) => a.label.localeCompare(b.label));
+    if (candidates.length > 1) return { kind: "candidates", candidates };
+    resolved = candidates[0]?.path ?? "";
+  } else if (!path.isAbsolute(requestedPath)) {
+    const inSession = path.resolve(cwd, requestedPath);
+    const existsInSession = await stat(inSession).catch((error: NodeJS.ErrnoException) => {
+      if (error.code === "ENOENT" || error.code === "ENOTDIR") return null;
+      throw new Error("File cannot be read");
+    });
+    resolved = existsInSession ? inSession : path.resolve(root, requestedPath);
+  }
+  if (!resolved) return { kind: "missing" };
+
+  let canonical: string;
+  try {
+    canonical = await realpath(resolved);
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    if (code === "ENOENT" || code === "ENOTDIR") return { kind: "missing" };
+    return { kind: "error", message: "File cannot be read" };
+  }
+  const info = await stat(canonical).catch(() => null);
+  if (!info) return { kind: "missing" };
+  if (!info.isFile()) return { kind: "error", message: "File is not a regular text file" };
+  const relative = path.relative(root, canonical);
+  const label = relative === ".." || relative.startsWith(`..${path.sep}`) ? canonical : relative;
+  return { kind: "file", path: canonical, label };
+}
+
+/**
+ * Resolve a batch of references for citation validation.
+ * Unknown paths map to "missing" and never fail the whole request.
+ * Passing refresh: true drops the cached Git file index first, so files created
+ * since the last resolution are visible; use it when revalidating a finished reply.
+ * Throws "Invalid file reference" when the batch is not a bounded list of path strings.
+ */
+export async function resolveFilePaths(
+  cwd: string,
+  params: Record<string, unknown>,
+): Promise<Record<string, ResolvedPath>> {
+  const paths = params.paths;
+  if (
+    !Array.isArray(paths) ||
+    !paths.length ||
+    paths.length > MAX_RESOLVE_PATHS ||
+    paths.some((value) => typeof value !== "string" || !value || value.length > MAX_PATH_LENGTH || value.includes("\0"))
+  ) {
+    throw new Error("Invalid file reference");
+  }
+  if (params.refresh === true) {
+    const root = await gitRoot(cwd).catch(() => undefined);
+    if (root) indexes.delete(root);
+  }
+  const unique = [...new Set(paths)];
+  const results = await Promise.all(
+    unique.map(async (candidate): Promise<ResolvedPath> => {
+      const resolved = await resolveSessionFile(cwd, candidate).catch(() => null);
+      return resolved && resolved.kind !== "error" ? resolved : { kind: "missing" };
+    }),
+  );
+  return Object.fromEntries(unique.map((candidate, index) => [candidate, results[index]]));
+}
 
 /**
  * Read a regular UTF-8 file from a Git session, either in full or as a line range.
@@ -43,81 +187,11 @@ export async function readFileLines(cwd: string, params: Record<string, unknown>
     throw new Error("Invalid file reference");
   }
 
-  const now = Date.now();
-  let rootEntry = roots.get(cwd);
-  if (!rootEntry || rootEntry.expires <= now) {
-    if (roots.size >= 32) roots.delete(roots.keys().next().value ?? "");
-    rootEntry = {
-      expires: now + INDEX_TTL,
-      result: git("git", ["rev-parse", "--show-toplevel"], { cwd, timeout: 3_000 }).then(
-        ({ stdout }) => stdout.replace(/\r?\n$/, ""),
-        () => {
-          throw new Error("Lens requires a Git project");
-        },
-      ),
-    };
-    roots.set(cwd, rootEntry);
-  }
-  const root = await rootEntry.result;
-  let resolved = requestedPath;
-
-  if (!path.isAbsolute(requestedPath) && !requestedPath.includes("/")) {
-    let index = indexes.get(root);
-    if (!index || index.expires <= now) {
-      if (indexes.size >= 8) indexes.delete(indexes.keys().next().value ?? "");
-      index = {
-        expires: now + INDEX_TTL,
-        result: git("git", ["ls-files", "--cached", "--others", "--exclude-standard", "-z"], {
-          cwd: root,
-          maxBuffer: 16 * 1024 * 1024,
-          timeout: 5_000,
-        }).then(
-          ({ stdout }) => {
-            const files = new Map<string, string[]>();
-            for (const relative of new Set(stdout.split("\0"))) {
-              if (!relative) continue;
-              const name = path.basename(relative);
-              const list = files.get(name) ?? [];
-              list.push(relative);
-              files.set(name, list);
-            }
-            return files;
-          },
-          () => {
-            throw new Error("Use a more specific file path");
-          },
-        ),
-      };
-      indexes.set(root, index);
-    }
-
-    const paths = (await index.result).get(requestedPath) ?? [];
-    if (paths.length > 100) throw new Error("Use a more specific file path");
-    const matches = await Promise.all(
-      paths.map(async (relative) => {
-        const absolute = path.join(root, relative);
-        return (await stat(absolute).catch(() => null))?.isFile() ? { path: absolute, label: relative } : null;
-      }),
-    );
-    const candidates = matches.filter((value) => value !== null).sort((a, b) => a.label.localeCompare(b.label));
-    if (candidates.length > 1) return { kind: "candidates", candidates };
-    resolved = candidates[0]?.path ?? "";
-  } else if (!path.isAbsolute(requestedPath)) {
-    const inSession = path.resolve(cwd, requestedPath);
-    const existsInSession = await stat(inSession).catch((error: NodeJS.ErrnoException) => {
-      if (error.code === "ENOENT" || error.code === "ENOTDIR") return null;
-      throw new Error("File cannot be read");
-    });
-    resolved = existsInSession ? inSession : path.resolve(root, requestedPath);
-  }
-
-  let canonical: string;
-  try {
-    canonical = await realpath(resolved);
-  } catch (error) {
-    const code = (error as NodeJS.ErrnoException).code;
-    throw new Error(code === "ENOENT" || code === "ENOTDIR" ? "File not found" : "File cannot be read");
-  }
+  const resolved = await resolveSessionFile(cwd, requestedPath);
+  if (resolved.kind === "missing") throw new Error("File not found");
+  if (resolved.kind === "error") throw new Error(resolved.message);
+  if (resolved.kind === "candidates") return { kind: "candidates", candidates: resolved.candidates };
+  const canonical = resolved.path;
 
   const file = await open(canonical, constants.O_RDONLY | constants.O_NONBLOCK | constants.O_NOFOLLOW).catch(() => {
     throw new Error("File cannot be read");
@@ -126,9 +200,7 @@ export async function readFileLines(cwd: string, params: Record<string, unknown>
     const info = await file.stat();
     if (!info.isFile()) throw new Error("File is not a regular text file");
     const version = [info.dev, info.ino, info.size, info.mtimeMs, info.ctimeMs].join(":");
-    const relative = path.relative(root, canonical);
-    const label = relative === ".." || relative.startsWith(`..${path.sep}`) ? canonical : relative;
-    const identity = { kind: "file" as const, path: canonical, label, start, version };
+    const identity = { kind: "file" as const, path: canonical, label: resolved.label, start, version };
     if (whole) {
       if (info.size > FILE_BYTES) throw new Error("File is too large to open");
       const buffer = Buffer.allocUnsafe(info.size);

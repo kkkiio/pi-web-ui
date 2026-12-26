@@ -20,7 +20,7 @@ import { WebSocket, WebSocketServer } from "ws";
 import { collectDilViewStates, DIL_VIEW_STATE_ENTRY, type DilViewStateEntry } from "./dil-view-state.ts";
 import { createFeedback } from "./feedback.ts";
 import { NUDGE_TEXT, type NudgeState } from "./feedback-protocol.ts";
-import { readFileLines } from "./file-lines";
+import { readFileLines, resolveFilePaths } from "./file-lines";
 import { readGitChanges } from "./git-changes";
 import { createPlans } from "./plans.ts";
 import { createQuestions } from "./questions.ts";
@@ -959,6 +959,17 @@ export default function (pi: ExtensionAPI) {
               ? { kind: "status" as const }
               : { kind: "diff" as const, path: filePath, paths, source };
           sendTo(ws, success(readGitChanges(cwd, query)));
+          break;
+        }
+
+        case "resolve_file_paths": {
+          if (!browserHost || !ctx) {
+            sendTo(ws, error("File preview is unavailable"));
+            break;
+          }
+          const entries = ctx.sessionManager.getEntries() as SessionEntry[];
+          const cwd = entries.find((entry) => entry.type === "session")?.cwd || process.cwd();
+          sendTo(ws, success(await resolveFilePaths(cwd, params)));
           break;
         }
 

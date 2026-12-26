@@ -30,7 +30,12 @@ export function prepareLensWorkspace(cwd: string) {
       return `SELECT ${line};`;
     }).join("\n"),
   );
-  mkdirSync(path.join(cwd, "docs"), { recursive: true });
+  writeFileSync(path.join(cwd, ".gitignore"), "node_modules\n");
+  mkdirSync(path.join(cwd, "docs/featuremap"), { recursive: true });
+  writeFileSync(
+    path.join(cwd, "docs/featuremap/README.md"),
+    "# Feature Maps\nEntries describe each feature.\n",
+  );
   writeFileSync(path.join(cwd, "docs/my notes.md"), "# Notes\nSpaced path citation\n");
   writeFileSync(path.join(cwd, "src/parser"), "extensionless parser helper\n");
   writeFileSync(path.join(cwd, "Makefile"), "test:\n\tprintf special-make\n");
