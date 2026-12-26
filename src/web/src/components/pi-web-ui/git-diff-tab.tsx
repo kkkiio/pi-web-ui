@@ -440,7 +440,7 @@ function ReviewFile({
       renderGutterUtility={(getHoveredLine) => (
         <button
           aria-label="Comment"
-          className="pointer-events-auto flex size-4 items-center justify-center rounded bg-primary text-primary-foreground shadow-sm"
+          className="pointer-events-auto flex h-5 translate-x-full items-center gap-1 rounded bg-primary px-1.5 font-medium text-[10px] text-primary-foreground shadow-sm"
           onClick={() => {
             const line = getHoveredLine();
             if (line) setSelection({ side: line.side, start: line.lineNumber, end: line.lineNumber });
@@ -449,6 +449,7 @@ function ReviewFile({
           type="button"
         >
           <MessageSquarePlusIcon className="size-3" />
+          Comment
         </button>
       )}
       renderAnnotation={() => {
@@ -484,10 +485,16 @@ function ReviewFile({
               setSelection(null);
             }}
             onKeyDown={(event) => {
-              if (event.key !== "Escape") return;
-              event.stopPropagation();
-              setComment("");
-              setSelection(null);
+              if (event.nativeEvent.isComposing) return;
+              if (event.key === "Escape") {
+                event.stopPropagation();
+                setComment("");
+                setSelection(null);
+              }
+              if (event.key === "Enter" && !event.shiftKey) {
+                event.preventDefault();
+                event.currentTarget.form?.requestSubmit();
+              }
             }}
           >
             <label className="block text-xs" htmlFor={commentId}>
@@ -499,7 +506,7 @@ function ReviewFile({
                 value={comment}
               />
             </label>
-            <div className="flex justify-end gap-2">
+            <div className="flex items-center justify-end gap-2">
               <Button
                 onClick={() => {
                   setComment("");

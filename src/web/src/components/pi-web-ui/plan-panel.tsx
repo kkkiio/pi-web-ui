@@ -96,9 +96,16 @@ export default function PlanPanel({ tab, onQuote }: { tab: PlanTab; onQuote: (qu
             placeholder="Suggest a change…"
             value={draft.comment ?? ""}
             onChange={(e) => setDraft({ ...draft, comment: e.target.value })}
+            onKeyDown={(e) => {
+              if (e.nativeEvent.isComposing) return;
+              if (e.key === "Enter" && !e.shiftKey) {
+                e.preventDefault();
+                e.currentTarget.form?.requestSubmit();
+              }
+            }}
           />
-          <div className="flex justify-end gap-2">
-            <Button type="button" variant="ghost" onClick={() => setDraft(undefined)}>
+          <div className="flex items-center justify-end gap-2">
+            <Button type="button" size="sm" variant="ghost" onClick={() => setDraft(undefined)}>
               Cancel
             </Button>
             <AddToChatButton />

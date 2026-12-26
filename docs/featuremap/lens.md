@@ -59,13 +59,13 @@ control-piwebui transcript --json
 lens_browser count --role link --name parser.ts --expect 5
 lens_browser hover --role link --name src/parser.ts:42 --exact
 lens_browser wait --role button --name "Open file"
-lens_proof hover
+lens_proof preview-hover
 lens_browser click --role button --name "Open file"
 lens_browser wait --role region --name src/parser.ts
-lens_proof open
+lens_proof open-file
 lens_browser click --role link --name 80 --exact
 lens_browser count --role button --name parser.ts --exact --expect 1
-lens_proof later
+lens_proof line-80
 ```
 
 **多行注释**　查看 SQL 第 119 行，确认它沿用第 90 行开始的注释颜色。
@@ -73,7 +73,7 @@ lens_proof later
 ```bash
 lens_browser click --role link --name src/schema.sql:119
 lens_browser wait --role region --name src/schema.sql
-lens_proof sql
+lens_proof sql-comment-color
 ```
 
 **同名文件和外部引用**　重新打开页面，选择 `test/parser.ts` 后核对第 42 行的 `testLine42`。打开 `notes` 后查看项目外文件的第 3 行。
@@ -82,13 +82,13 @@ lens_proof sql
 lens_browser open
 lens_browser click --role link --name parser.ts:42 --exact
 lens_browser wait --role group --name "Matching files"
-lens_proof choices
+lens_proof duplicate-file-choices
 lens_browser click --role button --name test/parser.ts
 lens_browser wait --role region --name test/parser.ts
-lens_proof chosen
+lens_proof duplicate-file-chosen
 lens_browser click --role link --name notes --exact
 lens_browser wait --text "Reference outside the repository"
-lens_proof notes
+lens_proof external-file-notes
 ```
 
 **不可用状态与误报回归**　缺失路径保持普通文本，越界行号在预览里说明。不存在的标识符同样保持普通文本。换到非 Git 会话后，表格仍显示路径，文件名和外部引用都没有链接。
@@ -103,11 +103,11 @@ start_lens --no-git
 lens_browser wait --role cell --name src/parser.ts:42
 lens_browser count --role link --name parser.ts --expect 0
 lens_browser count --role link --name notes --expect 0
-lens_proof plain
+lens_proof no-git-plain
 control-piwebui stop --purge
 ```
 
-**补充回归**　运行 `npm run e2e -- lens.feature`，覆盖键盘、触屏、滚动到文件首尾、范围引用、特殊文件名和 SQL 颜色检查。交互截图与快照保存在 `artifacts/lens/`。
+其余路径用 `npm run e2e -- lens.feature` 覆盖：键盘、触屏、滚动到文件首尾、范围引用、特殊文件名和 SQL 颜色检查。交互截图与快照保存在 `artifacts/lens/`，文件名对应验证点：`preview-hover`（第 39 至 45 行预览）、`open-file`（打开整份文件）、`line-80`（同一标签页跳到第 80 行）、`sql-comment-color`（SQL 第 119 行注释颜色）、`duplicate-file-choices` 与 `duplicate-file-chosen`（同名文件候选与选定）、`external-file-notes`（项目外文件）、`no-git-plain`（非 Git 会话）。
 
 ## Gotchas
 

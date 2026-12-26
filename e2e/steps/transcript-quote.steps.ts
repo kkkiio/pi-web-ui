@@ -248,7 +248,7 @@ After(async () => {
 
 When("I attach a note to an assistant sentence", async ({ page }) => {
   await selectText(page.getByText("The retry policy must preserve the original request.", { exact: true }), partial);
-  await page.getByRole("button", { name: "Add note" }).click({ position: { x: 1, y: 16 } });
+  await page.getByRole("button", { name: "Add note" }).click();
   const dialog = page.getByRole("dialog", { name: "Add note" });
   await expect(dialog).toContainText(partial);
   await dialog.getByRole("textbox", { name: "Note" }).fill("Include the headers.");
@@ -257,10 +257,9 @@ When("I attach a note to an assistant sentence", async ({ page }) => {
 });
 When("I edit the note on its card", async ({ page }) => {
   await page.getByRole("button", { name: "Edit comment on Assistant" }).click();
-  await page
-    .getByRole("textbox", { name: "Comment on Assistant" })
-    .fill("Keep the original headers for Request<T> && retry.");
-  await page.getByRole("button", { name: "Done editing comment" }).click();
+  const editor = page.getByRole("textbox", { name: "Comment on Assistant" });
+  await editor.fill("Keep the original headers for Request<T> && retry.");
+  await editor.press("Enter");
   await expect(page.getByRole("textbox", { name: "Message Pi" })).toHaveValue(feedback);
 });
 Then("Pi receives the selection, revised note and separate message", async ({ page }) => {

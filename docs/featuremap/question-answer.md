@@ -35,12 +35,12 @@ qa_proof() {
 ```bash
 qa_start qa-question
 qa_browser wait --role button --name "New files only"
-qa_proof pending
+qa_proof question-while-working
 control-piwebui agent state
 qa_browser click --role button --name "New files only"
 qa_browser wait --text "Noted your answer: New files only"
 qa_browser wait --role group --name "Your answer"
-qa_proof answered
+qa_proof answer-while-working
 control-piwebui transcript --json
 control-piwebui stop --purge
 ```
@@ -58,7 +58,7 @@ qa_browser press --key Enter
 qa_browser wait --text "Noted your answer: Downloads"
 qa_browser open
 qa_browser wait --text "Noted your answer: Downloads" --exact
-qa_proof batch
+qa_proof batch-answers-after-reload
 control-piwebui stop --purge
 ```
 
@@ -70,7 +70,7 @@ qa_browser wait --text "I checked the export directory."
 qa_browser fill --role textbox --name "Your answer" --value Desktop
 qa_browser press --key Enter
 qa_browser wait --text "Noted your answer: Desktop"
-qa_proof free
+qa_proof freetext-answer
 control-piwebui stop --purge
 ```
 

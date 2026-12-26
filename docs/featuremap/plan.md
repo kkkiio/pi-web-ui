@@ -6,7 +6,7 @@
 
 - **访谈**。Pi 一次澄清一个决定。等你回答时，它可以继续独立调研。提问和作答方式见 [Ask and answer](./question-answer.md)。
 - **规划文档**。右侧 Plan 标签页展示 Markdown 和 Mermaid 图。外部编辑器保存文件后，面板自动刷新。
-- **评论**。选中文字后点击 Comment，补充意见并点击带加号的对话气泡（Add to Chat）。可以在输入区移除引用，发送后意见留在对话中。
+- **评论**。选中文字后点击 Comment，补充意见后点击 Add to Chat 或按 Enter。可以在输入区移除引用（Remove）或修改意见（Edit），发送后意见留在对话中。
 - **审批**。点击 Yes, implement this plan 批准。也可以在 Describe changes… 输入修改意见。Pi 会修订同一份文档并重新请求批准。每张卡片只能回答一次。
 
 ## How to get to it (user POV)
@@ -40,7 +40,7 @@ git -C "$(control-piwebui doctor --json | jq -r .workspaceDir)" status --porcela
 plans_dir=$(control-piwebui doctor --json | jq -r .plansDir)
 printf '\nExternal edit.\n' >> "$plans_dir"/*.md
 plan_browser wait --text "External edit."
-plan_browser screenshot --path artifacts/plan/brief.png
+plan_browser screenshot --path artifacts/plan/brief-mermaid-external-edit.png
 control-piwebui stop --purge
 ```
 
@@ -51,10 +51,10 @@ start_plan plan-approval
 plan_browser fill --role textbox --name "Your answer" --value "Only new files"
 plan_browser press --key Enter
 plan_browser wait --text "Export new files only."
-plan_browser snapshot --path artifacts/plan/revised.txt
+plan_browser snapshot --path artifacts/plan/revised-after-feedback.txt
 plan_browser click --role button --name "Yes, implement this plan"
 plan_browser wait --text "Starting implementation"
-plan_browser screenshot --path artifacts/plan/approved.png
+plan_browser screenshot --path artifacts/plan/approved-start-implementation.png
 control-piwebui stop --purge
 ```
 
