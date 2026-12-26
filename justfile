@@ -21,6 +21,11 @@ verify:
 build:
     npm run build:web
 
+# Browser E2E. Pass a feature filter to run one suite locally (just e2e lens.feature);
+# the full run is CI's job. Always rebuilds the web bundle first so it never tests a stale dist.
+e2e *filter:
+    npm run e2e -- {{filter}}
+
 # Offline suite with coverage: the table on stdout, lcov in coverage/lcov.info.
 coverage:
     mkdir -p coverage

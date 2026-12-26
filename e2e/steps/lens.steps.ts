@@ -134,23 +134,34 @@ Then("the external file link opens at its cited line", async ({ page }) => {
   );
 });
 
-Then("citations without file extensions remain ordinary text", async ({ page }) => {
-  for (const label of ["src/parser:42", "bin/helper:8", "src/parser"]) {
+Then("citations without file extensions open their referenced files", async ({ page }) => {
+  for (const [label, marker] of [
+    ["src/parser:1", "extensionless parser helper"],
+    ["bin/helper:1", "extensionless helper"],
+    ["src/parser", "extensionless parser helper"],
+  ] as const) {
+    await citation(page, label).click();
+    await expect(contents(page).locator("[data-line='1'][data-highlighted]")).toHaveText(marker);
+  }
+});
+
+Then("identifiers remain ordinary text", async ({ page }) => {
+  for (const label of ["@jobs.serialized", "a.b", "obj.field:1", "user.name:42", "e.g", "example.com"]) {
     await expect(page.getByText(label, { exact: true })).toBeVisible();
     await expect(citation(page, label)).toHaveCount(0);
   }
 });
 
-Then("git output and identifiers remain ordinary text", async ({ page }) => {
-  for (const label of [
-    "@jobs.serialized",
-    "M .gitignore",
-    "?? docs/featuremap/README.md",
-    "git diff docs/my notes.md",
-  ]) {
-    await expect(page.getByText(label, { exact: true })).toBeVisible();
-    await expect(citation(page, label)).toHaveCount(0);
-  }
+Then("git output and commands link the files they mention", async ({ page }) => {
+  await expect(citation(page, "git diff docs/my notes.md")).toHaveCount(0);
+  await citation(page, ".gitignore").click();
+  await expect(page.getByRole("region", { name: ".gitignore" })).toBeVisible();
+  await citation(page, "docs/featuremap/README.md").click();
+  await expect(
+    page.getByRole("region", { name: "docs/featuremap/README.md" }).locator("[data-line='1'][data-highlighted]"),
+  ).toHaveText("# Feature Maps");
+  await citation(page, "docs/my notes.md").click();
+  await expect(contents(page).locator("[data-line='1'][data-highlighted]")).toHaveText("# Notes");
 });
 
 Then("special filenames remain citations", async ({ page }) => {
@@ -158,9 +169,9 @@ Then("special filenames remain citations", async ({ page }) => {
   await expect(citation(page, "justfile")).toHaveCount(1);
 });
 
-Then("missing files and stale line numbers have a status", async ({ page }) => {
-  await citation(page, "src/missing.ts:1").hover();
-  await expect(preview(page).getByRole("status")).toHaveText("File not found");
+Then("missing references stay plain and stale line numbers have a status", async ({ page }) => {
+  await expect(page.getByText("src/missing.ts:1", { exact: true })).toBeVisible();
+  await expect(citation(page, "src/missing.ts:1")).toHaveCount(0);
   await citation(page, "src/parser.ts:9999").hover();
   await expect(preview(page).getByRole("status")).toHaveText("Line number is outside the file");
 });

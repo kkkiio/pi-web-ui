@@ -19,9 +19,10 @@ Feature: Lens file references
     Then a unique filename opens directly
     And I can choose between files with the same name
     And the external file link opens at its cited line
-    And missing files and stale line numbers have a status
-    And citations without file extensions remain ordinary text
-    And git output and identifiers remain ordinary text
+    And missing references stay plain and stale line numbers have a status
+    And citations without file extensions open their referenced files
+    And identifiers remain ordinary text
+    And git output and commands link the files they mention
     And special filenames remain citations
 
   Scenario: Use Lens by keyboard and touch

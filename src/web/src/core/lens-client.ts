@@ -1,4 +1,4 @@
-import type { FileLinesResult, LensReference } from "./lens-reference";
+import { type FileLinesResult, type LensReference, lensNominations } from "./lens-reference";
 import { usePiWebUiStore } from "./store";
 
 export type LensPanelTab = {
@@ -12,11 +12,118 @@ export type LensPanelTab = {
 };
 
 const CACHE_MS = 5_000;
+const STREAM_DEBOUNCE = 400;
+const QUEUE_FLUSH = 50;
+const MAX_PATH = 4_096;
+const MAX_NOMINEES = 512;
 type CachedRequest = { filename: string; result: Promise<FileLinesResult>; expires: number };
 const previews = new Map<string, CachedRequest>();
 const files = new Map<string, CachedRequest>();
 const choices = new Map<string, string>();
 let revision = 0;
+
+export type LensResolution = "file" | "candidates" | "missing";
+type PendingPaths = { resolve: () => void; promise: Promise<void> };
+const resolutions = new Map<string, { value: LensResolution; expires: number }>();
+const pendingPaths = new Map<string, PendingPaths>();
+const resolutionQueue = new Set<string>();
+const resolutionListeners = new Set<() => void>();
+let queueTimer: ReturnType<typeof setTimeout> | undefined;
+let nominees = new Set<string>();
+let nomineeTimer: ReturnType<typeof setTimeout> | undefined;
+
+export function subscribeLensResolutions(listener: () => void): () => void {
+  resolutionListeners.add(listener);
+  return () => resolutionListeners.delete(listener);
+}
+
+let resolutionView: ReadonlyMap<string, LensResolution> = new Map();
+
+export function getLensResolutionView(): ReadonlyMap<string, LensResolution> {
+  return resolutionView;
+}
+
+/**
+ * Ask Pi which of the nominated paths point at real files.
+ * Requests coalesce into batches, share in-flight promises, and recent answers are reused.
+ * Paths that Pi cannot resolve settle as "missing" once the batch returns.
+ */
+/**
+ * Ask Pi which of the nominated paths point at real files.
+ * Requests coalesce into batches, share in-flight promises, and recent answers are reused.
+ * Paths Pi cannot answer for stay unresolved so a later interaction retries them.
+ */
+export function resolveLensPaths(paths: ReadonlyArray<string>): Promise<void> {
+  const now = Date.now();
+  const promises: Promise<void>[] = [];
+  for (const candidate of paths) {
+    if (!candidate || candidate.length > MAX_PATH) continue;
+    const cached = resolutions.get(candidate);
+    if (cached && cached.expires > now) continue;
+    const pending = pendingPaths.get(candidate);
+    if (pending) {
+      promises.push(pending.promise);
+      continue;
+    }
+    let settle: () => void = () => {};
+    const promise = new Promise<void>((resolve) => {
+      settle = resolve;
+    });
+    pendingPaths.set(candidate, { resolve: settle, promise });
+    resolutionQueue.add(candidate);
+    promises.push(promise);
+  }
+  if (resolutionQueue.size && queueTimer === undefined) {
+    queueTimer = setTimeout(() => {
+      queueTimer = undefined;
+      void flushResolutionQueue();
+    }, QUEUE_FLUSH);
+  }
+  return Promise.all(promises).then(() => undefined);
+}
+
+async function flushResolutionQueue() {
+  const batch = [...resolutionQueue];
+  resolutionQueue.clear();
+  const settle = () => {
+    for (const candidate of batch) {
+      const pending = pendingPaths.get(candidate);
+      if (pending) {
+        pendingPaths.delete(candidate);
+        pending.resolve();
+      }
+    }
+  };
+  const { connection, send } = usePiWebUiStore.getState();
+  if (connection !== "connected") {
+    settle();
+    return;
+  }
+  try {
+    const result = (await send("resolve_file_paths", { paths: batch })) as Record<string, { kind?: unknown }>;
+    for (const candidate of batch) {
+      const kind = result[candidate]?.kind;
+      const value: LensResolution = kind === "file" || kind === "candidates" ? kind : "missing";
+      resolutions.set(candidate, { value, expires: Date.now() + CACHE_MS });
+    }
+    resolutionView = new Map([...resolutions].map(([candidate, entry]) => [candidate, entry.value]));
+    for (const listener of resolutionListeners) listener();
+  } catch {
+  } finally {
+    settle();
+  }
+}
+
+function collectNominees(text: string): string[] {
+  const paths = new Set<string>();
+  for (const nomination of lensNominations(text, true)) {
+    for (const candidate of nomination.candidates) {
+      paths.add(candidate.reference.path);
+      if (paths.size >= MAX_NOMINEES) return [...paths];
+    }
+  }
+  return [...paths];
+}
 
 usePiWebUiStore.subscribe((next, previous) => {
   if (
@@ -27,6 +134,29 @@ usePiWebUiStore.subscribe((next, previous) => {
     previews.clear();
     files.clear();
     choices.clear();
+    resolutions.clear();
+    resolutionQueue.clear();
+    nominees = new Set();
+  }
+  if (next.streamingMessage?.text !== previous.streamingMessage?.text && next.streamingMessage?.text) {
+    const text = next.streamingMessage.text;
+    if (nomineeTimer !== undefined) clearTimeout(nomineeTimer);
+    nomineeTimer = setTimeout(() => {
+      nomineeTimer = undefined;
+      if (usePiWebUiStore.getState().streamingMessage === null) return;
+      nominees = new Set(collectNominees(text));
+      void resolveLensPaths([...nominees]).catch(() => {});
+    }, STREAM_DEBOUNCE);
+  }
+  if (previous.streamingMessage && !next.streamingMessage) {
+    if (nomineeTimer !== undefined) {
+      clearTimeout(nomineeTimer);
+      nomineeTimer = undefined;
+    }
+    const paths = [...nominees];
+    nominees = new Set();
+    for (const candidate of paths) resolutions.delete(candidate);
+    if (paths.length) void resolveLensPaths(paths).catch(() => {});
   }
 });
 

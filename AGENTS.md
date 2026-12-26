@@ -138,6 +138,7 @@ just check
 just fmt
 just test
 just build
+just e2e lens.feature   # 本地只跑单个 feature；全量 e2e 在 CI 上跑
 ```
 
 ### PR Workflow
