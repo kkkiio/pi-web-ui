@@ -46,6 +46,7 @@ function LensReferences({ value, code }: { value: string; code: boolean }) {
     [nominations],
   );
   const resolutionView = useSyncExternalStore(subscribeLensResolutions, getLensResolutionView, getLensResolutionView);
+  const connection = usePiWebUiStore((state) => state.connection);
   const winners = useMemo(
     () =>
       nominations.map((nomination) => {
@@ -59,8 +60,8 @@ function LensReferences({ value, code }: { value: string; code: boolean }) {
     [nominations, resolutionView],
   );
   useEffect(() => {
-    if (paths.length) void resolveLensPaths(paths);
-  }, [paths]);
+    if (connection === "connected" && paths.length) void resolveLensPaths(paths);
+  }, [paths, connection]);
 
   if (!nominations.length) return value;
   const resolved = winners.filter((winner): winner is LensCandidate => winner !== null);

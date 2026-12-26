@@ -32,6 +32,7 @@ const resolutionListeners = new Set<() => void>();
 let queueTimer: ReturnType<typeof setTimeout> | undefined;
 let nominees = new Set<string>();
 let nomineeTimer: ReturnType<typeof setTimeout> | undefined;
+let resolutionGeneration = 0;
 
 export function subscribeLensResolutions(listener: () => void): () => void {
   resolutionListeners.add(listener);
@@ -109,15 +110,20 @@ async function flushResolutionQueue() {
     resolutionQueue.clear();
     return;
   }
+  const generation = resolutionGeneration;
   try {
     const result = (await send("resolve_file_paths", { paths: batch })) as Record<string, { kind?: unknown }>;
-    for (const candidate of batch) {
-      const kind = result[candidate]?.kind;
-      const value: LensResolution = kind === "file" || kind === "candidates" ? kind : "missing";
-      resolutions.set(candidate, { value, expires: Date.now() + CACHE_MS });
+    if (generation !== resolutionGeneration) {
+      for (const candidate of batch) resolutionQueue.add(candidate);
+    } else {
+      for (const candidate of batch) {
+        const kind = result[candidate]?.kind;
+        const value: LensResolution = kind === "file" || kind === "candidates" ? kind : "missing";
+        resolutions.set(candidate, { value, expires: Date.now() + CACHE_MS });
+      }
+      resolutionView = new Map([...resolutions].map(([candidate, entry]) => [candidate, entry.value]));
+      for (const listener of resolutionListeners) listener();
     }
-    resolutionView = new Map([...resolutions].map(([candidate, entry]) => [candidate, entry.value]));
-    for (const listener of resolutionListeners) listener();
   } catch {
   } finally {
     settlePending(batch);
@@ -146,7 +152,8 @@ usePiWebUiStore.subscribe((next, previous) => {
     files.clear();
     choices.clear();
     resolutions.clear();
-    settlePending(resolutionQueue);
+    resolutionGeneration += 1;
+    settlePending([...resolutionQueue, ...pendingPaths.keys()]);
     resolutionQueue.clear();
     nominees = new Set();
   }
