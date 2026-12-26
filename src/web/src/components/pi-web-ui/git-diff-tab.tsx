@@ -493,7 +493,7 @@ function ReviewFile({
               }
               if (event.key === "Enter" && !event.shiftKey) {
                 event.preventDefault();
-                event.currentTarget.form?.requestSubmit();
+                event.currentTarget.requestSubmit();
               }
             }}
           >

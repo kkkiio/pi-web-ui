@@ -123,8 +123,9 @@ When("I comment on the removed line", async ({ page }) => {
     await panel.locator('[data-line="2"][data-line-type="change-deletion"]').hover();
     await panel.getByRole("button", { name: "Comment", exact: true }).click({ timeout: 500 });
   }).toPass({ timeout: 5000 });
-  await panel.getByRole("textbox", { name: "Comment on old line 2" }).fill("Keep the first retry at 500 ms.");
-  await panel.getByRole("button", { name: "Add to Chat" }).click();
+  const comment = panel.getByRole("textbox", { name: "Comment on old line 2" });
+  await comment.fill("Keep the first retry at 500 ms.");
+  await comment.press("Enter");
 });
 
 When("I write a comment on a range of new lines in split view", async ({ page }) => {
